@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import 'package:tenant_link/screens/AuthScreen/LoginScreen/Loginwelcomescreen.dart';
 import 'package:tenant_link/screens/BottomNavigationScreen/bottomnavigationbar.dart';
 import 'package:tenant_link/theme/app_theme.dart';
+import 'package:tenant_link/widgets/app_ui.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -31,7 +32,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'TenantRecords',
+      title: 'TenantLink',
       theme: AppTheme.lightTheme,
       home: AuthWrapper(),
     );
@@ -46,10 +47,27 @@ class AuthWrapper extends StatelessWidget {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
-        // Still loading
+        // Branded splash loader while Firebase auth initializes
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            backgroundColor: AppColors.background,
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppLogo(size: 112),
+                  SizedBox(height: 20),
+                  SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.6,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         }
 

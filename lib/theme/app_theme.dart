@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Centralized color palette and Material 3 theme for TenantLinks.
+/// Centralized color palette and Material 3 theme matched to the TenantLink logo.
 class AppColors {
-  static const Color primary = Color(0xFF146C43);
-  static const Color primaryDark = Color(0xFF0D4E30);
-  static const Color primaryLight = Color(0xFFEAF6EF);
+  // Official TenantLink Logo Colors (Royal Blue, Deep Navy & Slate)
+  static const Color primary = Color(0xFF0066B2);
+  static const Color primaryDark = Color(0xFF002A54);
+  static const Color primaryLight = Color(0xFFEAF3FB);
+  static const Color brandSlate = Color(0xFF546E7A);
 
-  static const Color background = Color(0xFFF6F8FA);
+  static const Color background = Color(0xFFF5F8FC);
   static const Color surface = Colors.white;
-  static const Color border = Color(0xFFE5E9F0);
+  static const Color border = Color(0xFFE2E8F0);
 
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF475569);
@@ -18,11 +20,11 @@ class AppColors {
   static const Color successBg = Color(0xFFDCFCE7);
   static const Color warning = Color(0xFFC2410C);
   static const Color warningBg = Color(0xFFFFEDD5);
-  static const Color info = Color(0xFF1D4ED8);
-  static const Color infoBg = Color(0xFFDBEAFE);
+  static const Color info = Color(0xFF0066B2);
+  static const Color infoBg = Color(0xFFEAF3FB);
   static const Color danger = Color(0xFFDC2626);
   static const Color dangerBg = Color(0xFFFEE2E2);
-  static const Color neutral = Color(0xFF475569);
+  static const Color neutral = Color(0xFF546E7A);
   static const Color neutralBg = Color(0xFFF1F5F9);
 }
 

@@ -467,11 +467,11 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          // Emerald Profile Hero Header (matching screenshot)
+          // Brand Profile Hero Header
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF157A45), Color(0xFF0E5A32)],
+                colors: [AppColors.primary, AppColors.primaryDark],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),

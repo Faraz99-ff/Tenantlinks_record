@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -8,6 +11,15 @@ import '../models/tenantdetails.dart';
 
 /// Generates official TenantLink Maintenance Work vouchers & complete reports.
 class MaintenanceReceiptPdf {
+  static Future<Uint8List?> _loadLogoBytes() async {
+    try {
+      final data = await rootBundle.load('assets/icon/icon.png');
+      return data.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> printSingleWork({
     required PropertyFormModel tenant,
     required WorkMaintenanceModel work,
@@ -21,7 +33,8 @@ class MaintenanceReceiptPdf {
     bool singleMode = false,
   }) async {
     final pdf = pw.Document();
-    final emerald = PdfColor.fromHex('#157A45');
+    final logoBytes = await _loadLogoBytes();
+    final emerald = PdfColor.fromHex('#0066B2');
     final slateDark = PdfColor.fromHex('#1E293B');
     final slateMuted = PdfColor.fromHex('#64748B');
     final borderGrey = PdfColor.fromHex('#E2E8F0');
@@ -50,23 +63,38 @@ class MaintenanceReceiptPdf {
             children: [
               pw.Row(
                 children: [
-                  pw.Container(
-                    width: 36,
-                    height: 36,
-                    alignment: pw.Alignment.center,
-                    decoration: pw.BoxDecoration(
-                      color: emerald,
-                      borderRadius: pw.BorderRadius.circular(8),
-                    ),
-                    child: pw.Text(
-                      'TL',
-                      style: pw.TextStyle(
-                        color: PdfColors.white,
-                        fontSize: 15,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                  ),
+                  logoBytes != null
+                      ? pw.Container(
+                          width: 40,
+                          height: 40,
+                          padding: const pw.EdgeInsets.all(3),
+                          decoration: pw.BoxDecoration(
+                            color: PdfColors.white,
+                            borderRadius: pw.BorderRadius.circular(8),
+                            border: pw.Border.all(color: borderGrey),
+                          ),
+                          child: pw.Image(
+                            pw.MemoryImage(logoBytes),
+                            fit: pw.BoxFit.contain,
+                          ),
+                        )
+                      : pw.Container(
+                          width: 36,
+                          height: 36,
+                          alignment: pw.Alignment.center,
+                          decoration: pw.BoxDecoration(
+                            color: emerald,
+                            borderRadius: pw.BorderRadius.circular(8),
+                          ),
+                          child: pw.Text(
+                            'TL',
+                            style: pw.TextStyle(
+                              color: PdfColors.white,
+                              fontSize: 15,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
+                          ),
+                        ),
                   pw.SizedBox(width: 10),
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,

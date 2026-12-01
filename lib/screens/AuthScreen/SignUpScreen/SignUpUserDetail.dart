@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../Customwidget/Customappbar,scaffold.dart';
+import '../../../theme/app_theme.dart';
+import '../../../widgets/app_ui.dart';
 import '../LoginScreen/LoginEnterEmailScreen.dart';
 import 'SignUpTerms&Condition.dart';
 
@@ -21,7 +23,7 @@ class _SignUpUserDetailsScreenState extends State<SignUpUserDetailsScreen> {
   final TextEditingController _confirmPasswordController =
       TextEditingController();
 
-  final bool _isLoading = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -33,6 +35,65 @@ class _SignUpUserDetailsScreenState extends State<SignUpUserDetailsScreen> {
     super.dispose();
   }
 
+  Future<void> _submitSignUp() async {
+    final fullName = _fullnameController.text.trim();
+    final email = _emailaddressController.text.trim();
+    final password = _passwordController.text;
+    final confirm = _confirmPasswordController.text;
+
+    if (fullName.isEmpty || email.isEmpty) {
+      AppSnackBar.showError(context, 'Full Name and Email are required.');
+      return;
+    }
+    if (!email.contains('@') || !email.contains('.')) {
+      AppSnackBar.showError(context, 'Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      AppSnackBar.showError(
+        context,
+        'Password must be at least 6 characters.',
+      );
+      return;
+    }
+    if (password != confirm) {
+      AppSnackBar.showError(context, 'Passwords do not match.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final userCredential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email, password: password);
+
+      if (userCredential.user != null) {
+        await userCredential.user!.updateDisplayName(fullName);
+      }
+
+      if (mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const SignUpTermsConditionsScreen(),
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          e.message ?? 'Could not create your account.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Error: ${e.toString()}');
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
@@ -41,145 +102,93 @@ class _SignUpUserDetailsScreenState extends State<SignUpUserDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            const AppLogo(size: 64),
+            const SizedBox(height: 14),
             const Text(
               'Create Account',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                letterSpacing: -0.3,
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Enter your details to create account',
-              style: TextStyle(color: Colors.grey.shade600),
+            const SizedBox(height: 6),
+            const Text(
+              'Enter your details to get started',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13.5,
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // 1. User Info Fields
-            CustomTextField(
-              controller: _fullnameController,
-              label: 'Full Name',
-              hintText: 'Enter your full name',
-              prefixIcon: Icons.person_outline,
+            AppCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                children: [
+                  CustomTextField(
+                    controller: _fullnameController,
+                    label: 'Full Name',
+                    hintText: 'Enter your full name',
+                    prefixIcon: Icons.person_outline_rounded,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 14),
+                  CustomTextField(
+                    controller: _emailaddressController,
+                    label: 'Email Address',
+                    hintText: 'you@example.com',
+                    prefixIcon: Icons.mail_outline_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 14),
+                  CustomTextField(
+                    controller: _phonenumberController,
+                    label: 'Phone Number',
+                    hintText: '03XX-XXXXXXX',
+                    prefixIcon: Icons.phone_outlined,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 14),
+                  CustomTextField(
+                    controller: _passwordController,
+                    label: 'Password',
+                    hintText: 'Minimum 6 characters',
+                    prefixIcon: Icons.lock_outline_rounded,
+                    isPassword: true,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 14),
+                  CustomTextField(
+                    controller: _confirmPasswordController,
+                    label: 'Confirm Password',
+                    hintText: 'Re-enter your password',
+                    prefixIcon: Icons.lock_outline_rounded,
+                    isPassword: true,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submitSignUp(),
+                  ),
+                  const SizedBox(height: 22),
+                  PrimaryButton(
+                    text: 'Continue',
+                    icon: Icons.arrow_forward_rounded,
+                    isLoading: _isLoading,
+                    onPressed: _submitSignUp,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            CustomTextField(
-              controller: _emailaddressController,
-              label: 'Email Address',
-              hintText: 'Enter your email',
-              prefixIcon: Icons.mail_outline,
-            ),
-            const SizedBox(height: 16),
-            CustomTextField(
-              controller: _phonenumberController,
-              label: 'Phone Number',
-              hintText: 'Enter your phone number',
-              prefixIcon: Icons.phone_outlined,
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 22),
 
-            // 2. Inline Password Fields
-            CustomTextField(
-              controller: _passwordController,
-              label: 'Password',
-              hintText: 'Enter password',
-              prefixIcon: Icons.lock_outline,
-              isPassword: true,
-            ),
-            const SizedBox(height: 16),
-            CustomTextField(
-              controller: _confirmPasswordController,
-              label: 'Confirm Password',
-              hintText: 'Confirm password',
-              prefixIcon: Icons.lock_outline,
-              isPassword: true,
-            ),
-            const SizedBox(height: 32),
-
-            // 3. Form Submission Action
-            PrimaryButton(
-              text: 'Continue',
-              onPressed: () async {
-                // Front-end validations
-                if (_fullnameController.text.trim().isEmpty ||
-                    _emailaddressController.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Name and Email are required.'),
-                    ),
-                  );
-                  return;
-                }
-
-                if (_passwordController.text !=
-                    _confirmPasswordController.text) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Passwords do not match!')),
-                  );
-                  return;
-                }
-
-                if (_passwordController.text.length < 6) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Password must be at least 6 characters.'),
-                    ),
-                  );
-                  return;
-                }
-
-                // setState(() => _isLoading = true);
-
-                try {
-                  // Direct Inline Firebase User Creation Call
-                  UserCredential userCredential = await FirebaseAuth.instance
-                      .createUserWithEmailAndPassword(
-                        email: _emailaddressController.text.trim(),
-                        password: _passwordController.text,
-                      );
-
-                  // Immediately attach the user's Full Name profile metadata
-                  if (userCredential.user != null) {
-                    await userCredential.user!.updateDisplayName(
-                      _fullnameController.text.trim(),
-                    );
-                  }
-
-                  if (mounted) {
-                    // Moving on to your legal checks/finalization step
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SignUpTermsConditionsScreen(),
-                      ),
-                    );
-                  }
-                } on FirebaseAuthException catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(e.message ?? 'An auth error occurred.'),
-                      ),
-                    );
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: ${e.toString()}')),
-                    );
-                  }
-                }
-                // } finally {
-                //   if (mounted) setState(() => _isLoading = false);
-                // }
-              },
-            ),
-            const SizedBox(height: 40),
-
-            // 4. Footnote Redirect Switch
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
+                const Text(
                   'Already have an account? ',
-                  style: TextStyle(color: Colors.grey.shade600),
+                  style: TextStyle(color: AppColors.textSecondary),
                 ),
                 GestureDetector(
                   onTap: () => Navigator.pushAndRemoveUntil(
@@ -190,15 +199,16 @@ class _SignUpUserDetailsScreenState extends State<SignUpUserDetailsScreen> {
                     (route) => false,
                   ),
                   child: const Text(
-                    'Login',
+                    'Sign In',
                     style: TextStyle(
-                      color: primaryGreen,
-                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 12),
           ],
         ),
       ),

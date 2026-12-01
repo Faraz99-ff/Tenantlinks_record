@@ -193,9 +193,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             children: [
                               Expanded(
                                 child: _PastelStatCard(
-                                  bgColor: const Color(0xFFE2F5E9),
-                                  iconBg: const Color(0xFFC5EAD4),
-                                  iconColor: const Color(0xFF157A45),
+                                  bgColor: AppColors.primaryLight,
+                                  iconBg: const Color(0xFFD0E6FA),
+                                  iconColor: AppColors.primary,
                                   icon: Icons.apartment_rounded,
                                   value: houseSnapshot.hasData
                                       ? '$totalProperties'
@@ -356,9 +356,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   label: 'Collected (${collectedItems.length})',
                                   selected: _activeListFilter == 'Collected',
                                   selectedBg: AppColors.primary,
-                                  idleBg: const Color(0xFFE8F7EE),
-                                  idleBorder: const Color(0xFFBBE6CB),
-                                  idleText: const Color(0xFF157A45),
+                                  idleBg: AppColors.primaryLight,
+                                  idleBorder: const Color(0xFFB5D6F4),
+                                  idleText: AppColors.primaryDark,
                                   onTap: () => setState(
                                     () => _activeListFilter = 'Collected',
                                   ),
@@ -579,16 +579,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF6EF),
+                      color: AppColors.primaryLight,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: const Color(0xFF9CD3B0),
+                        color: AppColors.primary.withValues(alpha: 0.35),
                       ),
                     ),
                     child: Text(
                       paidBadgeText,
                       style: const TextStyle(
-                        color: Color(0xFF157A45),
+                        color: AppColors.primaryDark,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -672,54 +672,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _getGreeting(),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w500,
-                ),
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: AppLogo(size: 46, compact: true),
               ),
-              const SizedBox(height: 3),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE6F4EA),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.verified_user_outlined,
-                      size: 13,
-                      color: Color(0xFF157A45),
-                    ),
-                    SizedBox(width: 5),
                     Text(
-                      'Property Owner',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF157A45),
-                        fontWeight: FontWeight.w700,
+                      _getGreeting(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            size: 13,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'TenantLink Owner',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

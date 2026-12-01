@@ -139,7 +139,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
             ListTile(
               leading: const Icon(
                 Icons.photo_library_outlined,
-                color: Color(0xFF1E7E44),
+                color: Color(0xFF0066B2),
               ),
               title: const Text('Choose Photo (Gallery)'),
               onTap: () async {
@@ -162,7 +162,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
             ListTile(
               leading: const Icon(
                 Icons.picture_as_pdf_outlined,
-                color: Color(0xFF1E7E44),
+                color: Color(0xFF0066B2),
               ),
               title: const Text('Choose Receipt / PDF File'),
               onTap: () async {
@@ -224,8 +224,8 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                       name: widget.tenant.fullName,
                       imageUrl: widget.tenant.imageUrl,
                       radius: 24,
-                      backgroundColor: const Color(0xFFE8F5E9),
-                      foregroundColor: const Color(0xFF1E7E44),
+                      backgroundColor: const Color(0xFFEAF3FB),
+                      foregroundColor: const Color(0xFF0066B2),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -490,7 +490,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                                       _proofFileName ?? 'Attached Receipt',
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        color: Color(0xFF1E7E44),
+                                        color: Color(0xFF0066B2),
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -593,7 +593,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
         color: Colors.white,
         child: ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF1E7E44),
+            backgroundColor: const Color(0xFF0066B2),
             minimumSize: const Size(double.infinity, 50),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -802,7 +802,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF1E7E44)),
+          borderSide: const BorderSide(color: Color(0xFF0066B2)),
         ),
         filled: true,
         fillColor: readOnly ? Colors.grey[50] : Colors.white,

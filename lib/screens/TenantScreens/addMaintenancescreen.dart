@@ -387,11 +387,11 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
               children: [
                 CircleAvatar(
                   radius: 24,
-                  backgroundColor: const Color(0xFFE8F5E9),
+                  backgroundColor: AppColors.primaryLight,
                   child: Text(
                     _getInitials(widget.tenant.fullName),
                     style: const TextStyle(
-                      color: Color(0xFF2E7D32),
+                      color: AppColors.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -704,16 +704,19 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F5E9).withValues(alpha: 0.6),
+        color: AppColors.primaryLight.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFC8E6C9), width: 1),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.25),
+          width: 1,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 2.0),
-            child: Icon(Icons.info_outline, color: Color(0xFF1E7E4E), size: 20),
+            child: Icon(Icons.info_outline, color: AppColors.primary, size: 20),
           ),
           const SizedBox(width: 10),
           Expanded(

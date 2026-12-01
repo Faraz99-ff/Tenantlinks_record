@@ -92,7 +92,9 @@ class _TenantsScreenState extends State<TenantsScreen> {
   }
 
   Future<void> _openAddTenantSheet() async {
-    final snapshot = await FirebaseFirestore.instance.collection('houses').get();
+    final snapshot = await FirebaseFirestore.instance
+        .collection('houses')
+        .get();
     final houses = snapshot.docs
         .map((e) => HouseModel.fromJson(e.data()))
         .toList();
@@ -230,8 +232,7 @@ class _TenantsScreenState extends State<TenantsScreen> {
 
                 final Map<String, List<PropertyFormModel>> groupedData = {};
                 for (final t in filteredTenants) {
-                  final house =
-                      (t.selectedProperty?.trim().isNotEmpty ?? false)
+                  final house = (t.selectedProperty?.trim().isNotEmpty ?? false)
                       ? t.selectedProperty!.trim()
                       : 'Other';
                   groupedData.putIfAbsent(house, () => []).add(t);
@@ -246,27 +247,35 @@ class _TenantsScreenState extends State<TenantsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          Row(
                             children: [
-                              Text(
-                                _showArchive ? 'Archived Residents' : 'Tenants',
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                  letterSpacing: -0.4,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _showArchive
-                                    ? 'Past & Left Residents History'
-                                    : 'Active Residents Directory',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textMuted,
-                                ),
+                              const AppLogo(size: 40, compact: true),
+                              const SizedBox(width: 10),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _showArchive
+                                        ? 'Archived Residents'
+                                        : 'Tenants',
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                      letterSpacing: -0.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _showArchive
+                                        ? 'Past & Left Residents History'
+                                        : 'Active Residents Directory',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -289,22 +298,20 @@ class _TenantsScreenState extends State<TenantsScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Emerald Gradient Directory Card
+                      // Brand Blue Gradient Directory Card
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [Color(0xFF157A45), Color(0xFF0A4D2A)],
+                            colors: [AppColors.primary, AppColors.primaryDark],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(
-                                0xFF157A45,
-                              ).withValues(alpha: 0.28),
+                              color: AppColors.primary.withValues(alpha: 0.28),
                               blurRadius: 18,
                               offset: const Offset(0, 8),
                             ),
@@ -809,9 +816,7 @@ class _TenantsScreenState extends State<TenantsScreen> {
     return InkWell(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => TenantDetailScreen(tenant: person),
-        ),
+        MaterialPageRoute(builder: (_) => TenantDetailScreen(tenant: person)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -12,6 +13,14 @@ import '../models/tenantdetails.dart';
 /// Generates official TenantLink Rent Payment Receipts matching the
 /// standardized receipt layout across Reports and Tenant Rent screens.
 class RentReceiptPdf {
+  static Future<Uint8List?> _loadLogoBytes() async {
+    try {
+      final data = await rootBundle.load('assets/icon/icon.png');
+      return data.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
   static Future<Uint8List?> _fetchImageBytes(String? url) async {
     if (url == null || url.trim().isEmpty) return null;
     if (url.toLowerCase().endsWith('.pdf')) return null;
@@ -62,6 +71,7 @@ class RentReceiptPdf {
     required List<PaymentModel> payments,
   }) async {
     final pdf = pw.Document();
+    final logoBytes = await _loadLogoBytes();
     final tenantPhotoBytes = await _fetchImageBytes(tenant.imageUrl);
 
     final List<PaymentModel?> targets = payments.isNotEmpty ? payments : [null];
@@ -74,6 +84,7 @@ class RentReceiptPdf {
           build: (_) => _buildReceiptPage(
             tenant: tenant,
             payment: payment,
+            logoBytes: logoBytes,
             tenantPhotoBytes: tenantPhotoBytes,
             proofBytes: proofBytes,
           ),
@@ -87,11 +98,12 @@ class RentReceiptPdf {
   static pw.Widget _buildReceiptPage({
     required PropertyFormModel tenant,
     required PaymentModel? payment,
+    required Uint8List? logoBytes,
     required Uint8List? tenantPhotoBytes,
     required Uint8List? proofBytes,
   }) {
-    final emerald = PdfColor.fromHex('#157A45');
-    final emeraldSoft = PdfColor.fromHex('#EAF6EF');
+    final emerald = PdfColor.fromHex('#0066B2');
+    final emeraldSoft = PdfColor.fromHex('#EAF3FB');
     final slateDark = PdfColor.fromHex('#1E293B');
     final slateMuted = PdfColor.fromHex('#64748B');
     final borderGrey = PdfColor.fromHex('#E2E8F0');
@@ -156,23 +168,38 @@ class RentReceiptPdf {
               children: [
                 pw.Row(
                   children: [
-                    pw.Container(
-                      width: 38,
-                      height: 38,
-                      alignment: pw.Alignment.center,
-                      decoration: pw.BoxDecoration(
-                        color: emerald,
-                        borderRadius: pw.BorderRadius.circular(8),
-                      ),
-                      child: pw.Text(
-                        'TL',
-                        style: pw.TextStyle(
-                          color: PdfColors.white,
-                          fontSize: 16,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                      ),
-                    ),
+                    logoBytes != null
+                        ? pw.Container(
+                            width: 42,
+                            height: 42,
+                            padding: const pw.EdgeInsets.all(3),
+                            decoration: pw.BoxDecoration(
+                              color: PdfColors.white,
+                              borderRadius: pw.BorderRadius.circular(8),
+                              border: pw.Border.all(color: borderGrey),
+                            ),
+                            child: pw.Image(
+                              pw.MemoryImage(logoBytes),
+                              fit: pw.BoxFit.contain,
+                            ),
+                          )
+                        : pw.Container(
+                            width: 38,
+                            height: 38,
+                            alignment: pw.Alignment.center,
+                            decoration: pw.BoxDecoration(
+                              color: emerald,
+                              borderRadius: pw.BorderRadius.circular(8),
+                            ),
+                            child: pw.Text(
+                              'TL',
+                              style: pw.TextStyle(
+                                color: PdfColors.white,
+                                fontSize: 16,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ),
                     pw.SizedBox(width: 10),
                     pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,

@@ -1,6 +1,109 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+/// Branded TenantLink logo card using the official app icon asset (`assets/icon/icon.png`).
+class AppLogo extends StatelessWidget {
+  final double size;
+  final bool compact;
+  final bool showBorder;
+
+  const AppLogo({
+    super.key,
+    this.size = 96,
+    this.compact = false,
+    this.showBorder = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = compact ? size * 0.28 : size * 0.22;
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(compact ? size * 0.08 : size * 0.06),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: showBorder
+            ? Border.all(
+                color: AppColors.primary.withValues(alpha: 0.14),
+                width: compact ? 1 : 1.5,
+              )
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryDark.withValues(alpha: compact ? 0.08 : 0.14),
+            blurRadius: compact ? 10 : 22,
+            offset: Offset(0, compact ? 4 : 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius * 0.8),
+        child: Image.asset(
+          'assets/icon/icon.png',
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Container(
+            color: AppColors.primaryLight,
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.apartment_rounded,
+              size: size * 0.52,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact inline brand pill showing the TenantLink logo and title for screen headers.
+class AppBrandBadge extends StatelessWidget {
+  final String subtitle;
+  final bool lightOnDark;
+
+  const AppBrandBadge({
+    super.key,
+    this.subtitle = 'TENANT LINK',
+    this.lightOnDark = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: lightOnDark
+            ? Colors.white.withValues(alpha: 0.16)
+            : AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: lightOnDark
+              ? Colors.white.withValues(alpha: 0.24)
+              : AppColors.primary.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AppLogo(size: 20, compact: true, showBorder: false),
+          const SizedBox(width: 6),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.3,
+              color: lightOnDark ? Colors.white : AppColors.primaryDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Consistent rounded surface card with subtle border and whisper shadow.
 class AppCard extends StatelessWidget {
   final Widget child;

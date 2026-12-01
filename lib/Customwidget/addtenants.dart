@@ -73,7 +73,7 @@ class _AddtenantState extends State<Addtenant> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(primary: Colors.green),
+            colorScheme: const ColorScheme.light(primary: AppColors.primary),
           ),
           child: child!,
         );
@@ -114,7 +114,7 @@ class _AddtenantState extends State<Addtenant> {
                       children: [
                         CircleAvatar(
                           radius: 40,
-                          backgroundColor: Colors.green.shade50,
+                          backgroundColor: AppColors.primaryLight,
                           backgroundImage: _pickedImageBytes != null
                               ? MemoryImage(_pickedImageBytes!)
                               : null,
@@ -122,7 +122,7 @@ class _AddtenantState extends State<Addtenant> {
                               ? const Icon(
                                   Icons.add_a_photo_outlined,
                                   size: 28,
-                                  color: Colors.green,
+                                  color: AppColors.primary,
                                 )
                               : null,
                         ),
@@ -223,7 +223,7 @@ class _AddtenantState extends State<Addtenant> {
                     return Theme(
                       data: Theme.of(context).copyWith(
                         colorScheme: const ColorScheme.light(
-                          primary: Colors.green,
+                          primary: AppColors.primary,
                         ),
                       ),
                       child: child!,
@@ -254,7 +254,7 @@ class _AddtenantState extends State<Addtenant> {
                     return Theme(
                       data: Theme.of(context).copyWith(
                         colorScheme: const ColorScheme.light(
-                          primary: Colors.green,
+                          primary: AppColors.primary,
                         ),
                       ),
                       child: child!,
@@ -308,7 +308,7 @@ class _AddtenantState extends State<Addtenant> {
                   child: ElevatedButton(
                     onPressed: _isSaving ? null : _saveTenantToFirestore,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
+                      backgroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
