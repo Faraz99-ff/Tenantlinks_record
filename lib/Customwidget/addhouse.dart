@@ -1,17 +1,18 @@
 import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/house_model.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart';
 
-
 class AddHouseDialog extends StatefulWidget {
-  const AddHouseDialog({super.key});
+  final HouseModel? existingHouse;
+
+  const AddHouseDialog({super.key, this.existingHouse});
 
   @override
   State<AddHouseDialog> createState() => _AddHouseDialogState();
@@ -21,7 +22,9 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
   final TextEditingController houseController = TextEditingController();
   final TextEditingController locationController = TextEditingController();
 
-  String selectedPortion = "Upper Portion";
+  String selectedPortion = 'Upper Portion';
+  String existingImageUrl = '';
+  bool _removeExistingImage = false;
 
   File? imageFile;
   Uint8List? webImage;
@@ -29,7 +32,30 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
 
   bool isLoading = false;
 
-  /// PICK IMAGE
+  bool get _isEditing => widget.existingHouse != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingHouse;
+    if (existing != null) {
+      houseController.text = existing.houseName;
+      locationController.text = existing.location;
+      const validPortions = ['Upper Portion', 'Lower Portion', 'Full House'];
+      selectedPortion = validPortions.contains(existing.portionType)
+          ? existing.portionType
+          : 'Full House';
+      existingImageUrl = existing.imageUrl;
+    }
+  }
+
+  @override
+  void dispose() {
+    houseController.dispose();
+    locationController.dispose();
+    super.dispose();
+  }
+
   Future<void> pickImage() async {
     final pickedImage = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -38,141 +64,148 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
 
     if (pickedImage != null) {
       pickedFileName = pickedImage.name;
-      if (kIsWeb) {
-        // WEB (Chrome)
-        final bytes = await pickedImage.readAsBytes();
-        setState(() {
-          webImage = bytes;
-        });
-      } else {
-        // MOBILE
-        setState(() {
+      final bytes = await pickedImage.readAsBytes();
+      setState(() {
+        webImage = bytes;
+        _removeExistingImage = false;
+        if (!kIsWeb) {
           imageFile = File(pickedImage.path);
-        });
-      }
+        }
+      });
     }
   }
 
   Future<String?> uploadImageToCloudinary() async {
     try {
-      if (imageFile == null && webImage == null) return null;
+      if (webImage == null && imageFile == null) return null;
       final bytes = webImage ?? await imageFile!.readAsBytes();
       return await CloudinaryService.uploadBytes(
         bytes,
-        filename: pickedFileName ?? 'house_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        filename:
+            pickedFileName ??
+            'house_${DateTime.now().millisecondsSinceEpoch}.jpg',
         folder: CloudinaryService.housesFolder,
       );
     } catch (e) {
-      debugPrint("Upload Error: $e");
+      debugPrint('Upload Error: $e');
       return null;
     }
   }
 
-  /// SAVE DATA IN FIREBASE
   Future<void> saveHouse() async {
     if (houseController.text.trim().isEmpty) {
       AppSnackBar.showError(context, 'Please enter a property name.');
       return;
     }
     try {
-      setState(() {
-        isLoading = true;
-      });
+      setState(() => isLoading = true);
 
-      /// Upload image
-      String? imageUrl = await uploadImageToCloudinary();
-      String localImage = "";
+      String finalImageUrl = _removeExistingImage ? '' : existingImageUrl;
+      if (webImage != null || imageFile != null) {
+        final uploaded = await uploadImageToCloudinary();
+        if (uploaded != null) {
+          finalImageUrl = uploaded;
+        }
+      }
 
-      /// Save data in firestore
-      final docid = FirebaseFirestore.instance.collection("houses").doc().id;
-      final data = HouseModel(
-        id: docid,
-        houseName: houseController.text.trim(),
-        location: locationController.text.trim(),
-        portionType: selectedPortion,
-        imageUrl: imageUrl ?? "",
-        createdAt: DateTime.now(),
-        localImage: localImage,
-      );
-      await FirebaseFirestore.instance
-          .collection("houses")
-          .doc(docid)
-          .set(data.toJson());
+      if (_isEditing && widget.existingHouse!.id != null) {
+        await FirebaseFirestore.instance
+            .collection('houses')
+            .doc(widget.existingHouse!.id)
+            .update({
+              'houseName': houseController.text.trim(),
+              'location': locationController.text.trim(),
+              'portionType': selectedPortion,
+              'imageUrl': finalImageUrl,
+              'localImage': '',
+            });
+        if (!mounted) return;
+        Navigator.pop(context, true);
+        AppSnackBar.showSuccess(context, 'Property updated successfully.');
+      } else {
+        final docid = FirebaseFirestore.instance.collection('houses').doc().id;
+        final data = HouseModel(
+          id: docid,
+          houseName: houseController.text.trim(),
+          location: locationController.text.trim(),
+          portionType: selectedPortion,
+          imageUrl: finalImageUrl,
+          createdAt: DateTime.now(),
+          localImage: '',
+        );
+        await FirebaseFirestore.instance
+            .collection('houses')
+            .doc(docid)
+            .set(data.toJson());
 
-      if (!mounted) return;
-      Navigator.pop(context);
-
-      AppSnackBar.showSuccess(context, 'Property added successfully.');
+        if (!mounted) return;
+        Navigator.pop(context, true);
+        AppSnackBar.showSuccess(context, 'Property added successfully.');
+      }
     } on FirebaseException catch (e) {
       if (mounted) {
         AppSnackBar.showError(
           context,
-          e.message ?? 'Unable to add property. Please try again.',
+          e.message ?? 'Unable to save property. Please try again.',
         );
       }
-      debugPrint("Firestore Error: $e");
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final hasNewImage = webImage != null || imageFile != null;
+    final hasRemoteImage =
+        !_removeExistingImage && existingImageUrl.trim().isNotEmpty;
+
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-
-      title: const Text(
-        "Add House",
-        style: TextStyle(fontWeight: FontWeight.bold),
+      title: Text(
+        _isEditing ? 'Edit Property' : 'Add Property',
+        style: const TextStyle(fontWeight: FontWeight.w700),
       ),
-
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            /// IMAGE PICKER
             GestureDetector(
               onTap: pickImage,
               child: Stack(
                 children: [
                   Container(
-                    height: 120,
+                    height: 130,
                     width: double.infinity,
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(15),
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    child: (kIsWeb && webImage != null)
+                    child: hasNewImage
                         ? Image.memory(webImage!, fit: BoxFit.cover)
-                        : (!kIsWeb && imageFile != null)
-                        ? Image.file(imageFile!, fit: BoxFit.cover)
-                        : const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.add_a_photo, size: 40, color: Colors.grey),
-                        SizedBox(height: 8),
-                        Text("Tap to Add House Image"),
-                      ],
-                    ),
+                        : hasRemoteImage
+                        ? Image.network(
+                            existingImageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _placeholderBox(),
+                          )
+                        : _placeholderBox(),
                   ),
-
-                  /// X ICON
-                  if (imageFile != null)
+                  if (hasNewImage || hasRemoteImage)
                     Positioned(
                       top: 8,
                       right: 8,
                       child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            imageFile = null;
-                          });
-                        },
+                        onTap: () => setState(() {
+                          imageFile = null;
+                          webImage = null;
+                          pickedFileName = null;
+                          _removeExistingImage = true;
+                        }),
                         child: Container(
-                          padding: const EdgeInsets.all(4),
+                          padding: const EdgeInsets.all(5),
                           decoration: const BoxDecoration(
                             color: Colors.black54,
                             shape: BoxShape.circle,
@@ -180,7 +213,7 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
                           child: const Icon(
                             Icons.close,
                             color: Colors.white,
-                            size: 20,
+                            size: 18,
                           ),
                         ),
                       ),
@@ -188,88 +221,48 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
                 ],
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            /// HOUSE NAME
+            const SizedBox(height: 16),
             TextField(
               controller: houseController,
-              decoration: InputDecoration(
-                labelText: "House Name",
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+              decoration: const InputDecoration(labelText: 'House Name'),
             ),
-
-            const SizedBox(height: 15),
-
-            /// LOCATION
+            const SizedBox(height: 12),
             TextField(
               controller: locationController,
-              decoration: InputDecoration(
-                labelText: "House Location",
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+              decoration: const InputDecoration(labelText: 'House Location'),
             ),
-
-            const SizedBox(height: 15),
-
-            /// PORTION DROPDOWN
+            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: selectedPortion,
               items: const [
                 DropdownMenuItem(
-                  value: "Upper Portion",
-                  child: Text("Upper Portion"),
+                  value: 'Upper Portion',
+                  child: Text('Upper Portion'),
                 ),
                 DropdownMenuItem(
-                  value: "Lower Portion",
-                  child: Text("Lower Portion"),
+                  value: 'Lower Portion',
+                  child: Text('Lower Portion'),
                 ),
                 DropdownMenuItem(
-                  value: "Full House",
-                  child: Text("Full House"),
+                  value: 'Full House',
+                  child: Text('Full House'),
                 ),
               ],
-              onChanged: (value) {
-                setState(() {
-                  selectedPortion = value!;
-                });
-              },
-              decoration: InputDecoration(
-                labelText: "Select Portion",
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+              onChanged: (value) => setState(() => selectedPortion = value!),
+              decoration: const InputDecoration(labelText: 'Select Portion'),
             ),
           ],
         ),
       ),
-
       actions: [
-        /// CANCEL BUTTON
         TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
+          onPressed: () => Navigator.pop(context),
           child: const Text(
-            "Cancel",
+            'Cancel',
             style: TextStyle(color: AppColors.textMuted),
           ),
         ),
-
-        /// SAVE BUTTON
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
           onPressed: isLoading ? null : saveHouse,
           child: isLoading
               ? const SizedBox(
@@ -280,7 +273,21 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
                     strokeWidth: 2,
                   ),
                 )
-              : const Text("Save Property", style: TextStyle(color: Colors.white)),
+              : Text(_isEditing ? 'Update Property' : 'Save Property'),
+        ),
+      ],
+    );
+  }
+
+  Widget _placeholderBox() {
+    return const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.add_a_photo_outlined, size: 34, color: AppColors.primary),
+        SizedBox(height: 6),
+        Text(
+          'Tap to Add House Image',
+          style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
         ),
       ],
     );

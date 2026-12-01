@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../Customwidget/addhouse.dart';
 import '../Customwidget/addportion.dart';
 import '../Customwidget/addtenants.dart';
 import '../models/house_model.dart';
@@ -38,6 +39,27 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
         title: Text(widget.house.houseName.trim()),
         actions: [
           IconButton(
+            tooltip: 'Edit Property',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final updated = await showDialog<bool>(
+                context: context,
+                builder: (_) => AddHouseDialog(existingHouse: widget.house),
+              );
+              if (updated == true && context.mounted) {
+                Navigator.pop(context);
+              }
+            },
+          ),
+          IconButton(
+            tooltip: 'Delete Property',
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.danger,
+            ),
+            onPressed: _confirmDeleteProperty,
+          ),
+          IconButton(
             tooltip: 'Add Tenant',
             icon: const Icon(Icons.person_add_alt_1_rounded),
             onPressed: () => Navigator.push(
@@ -45,7 +67,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
               MaterialPageRoute(builder: (_) => Addtenant(house: widget.house)),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
         ],
       ),
       body: SingleChildScrollView(
@@ -272,6 +294,44 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteProperty() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Delete Property'),
+        content: Text(
+          'Are you sure you want to delete "${widget.house.houseName.trim()}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || widget.house.id == null) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('houses')
+          .doc(widget.house.id)
+          .delete();
+      if (!mounted) return;
+      AppSnackBar.showSuccess(context, 'Property deleted successfully.');
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Failed to delete property: $e');
+      }
+    }
   }
 
   Widget _buildHeroImage() {

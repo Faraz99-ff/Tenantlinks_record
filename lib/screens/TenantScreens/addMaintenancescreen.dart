@@ -14,8 +14,15 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_ui.dart';
 
 class AddMaintenanceScreen extends StatefulWidget {
-  const AddMaintenanceScreen({super.key, required this.tenant});
+  const AddMaintenanceScreen({
+    super.key,
+    required this.tenant,
+    this.existingWork,
+    this.existingDocId,
+  });
   final PropertyFormModel tenant;
+  final WorkMaintenanceModel? existingWork;
+  final String? existingDocId;
 
   @override
   State<AddMaintenanceScreen> createState() => _AddMaintenanceScreenState();
@@ -33,9 +40,14 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   String paidBy = 'Owner';
   String? attachedFileName;
   Uint8List? _attachedBytes;
+  String? _existingReceiptUrl;
+  bool _removeExistingReceipt = false;
   String selectedCategory = 'Electrical';
   DateTime selectedDate = DateTime.now();
   bool _isLoading = false;
+
+  bool get _isEditing =>
+      widget.existingWork != null && widget.existingDocId != null;
 
   final List<String> categories = [
     'Select Category',
@@ -52,7 +64,19 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   @override
   void initState() {
     super.initState();
-    // Default initial formatting initialization inside text controller
+    final existing = widget.existingWork;
+    if (existing != null) {
+      _titleController.text = existing.workTitle;
+      _amountController.text = existing.amount.toInt().toString();
+      _notesController.text = existing.notes ?? '';
+      paidBy = existing.paidBy == 'Tenant' ? 'Tenant' : 'Owner';
+      selectedCategory = categories.contains(existing.category)
+          ? existing.category
+          : 'Others';
+      selectedDate = existing.date;
+      attachedFileName = existing.attachmentName;
+      _existingReceiptUrl = existing.receiptUrl;
+    }
     _dateController.text =
         "${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.year}";
   }
@@ -135,7 +159,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
         throw 'No property match found linked to this specific tenant ID.';
       }
 
-      String? receiptUrl;
+      String? receiptUrl = _removeExistingReceipt ? null : _existingReceiptUrl;
       if (_attachedBytes != null && attachedFileName != null) {
         receiptUrl = await CloudinaryService.uploadBytes(
           _attachedBytes!,
@@ -145,13 +169,15 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       }
 
       // Build a fresh MaintenanceModel payload using properties gathered via field controllers
-      final docRef = FirebaseFirestore.instance
+      final colRef = FirebaseFirestore.instance
           .collection('houses')
           .doc(houseId)
           .collection("tenant")
           .doc(tenantId)
-          .collection("maintenancework")
-          .doc();
+          .collection("maintenancework");
+      final docRef = _isEditing
+          ? colRef.doc(widget.existingDocId)
+          : colRef.doc();
       final maintenanceRecord = WorkMaintenanceModel(
         id: docRef.id,
         tenantName: widget.tenant.fullName,
@@ -164,26 +190,30 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
-        attachmentName: attachedFileName,
+        attachmentName: _removeExistingReceipt ? null : attachedFileName,
         receiptUrl: receiptUrl,
       );
 
       // Step 2: Push into the resolved subcollection path
       await docRef.set(maintenanceRecord.toJson());
 
-      await NotificationService.logMaintenanceAdded(
-        tenantId: tenantId,
-        tenantName: widget.tenant.fullName,
-        houseId: houseId,
-        workTitle: maintenanceRecord.workTitle,
-        amount: maintenanceRecord.amount,
-        paidBy: maintenanceRecord.paidBy,
-      );
+      if (!_isEditing) {
+        await NotificationService.logMaintenanceAdded(
+          tenantId: tenantId,
+          tenantName: widget.tenant.fullName,
+          houseId: houseId,
+          workTitle: maintenanceRecord.workTitle,
+          amount: maintenanceRecord.amount,
+          paidBy: maintenanceRecord.paidBy,
+        );
+      }
 
       if (!mounted) return;
       AppSnackBar.showSuccess(
         context,
-        'Maintenance entry added successfully.',
+        _isEditing
+            ? 'Maintenance entry updated successfully.'
+            : 'Maintenance entry added successfully.',
       );
 
       // Safely pop view panel backward on completion success
@@ -251,6 +281,8 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                     Navigator.pop(context);
                     setState(() {
                       attachedFileName = null;
+                      _attachedBytes = null;
+                      _removeExistingReceipt = true;
                     });
                   },
                 ),
@@ -277,9 +309,11 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Add Work / Maintenance',
-              style: TextStyle(
+            Text(
+              _isEditing
+                  ? 'Edit Work / Maintenance'
+                  : 'Add Work / Maintenance',
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -537,7 +571,10 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   }
 
   Widget _buildNotesCard() {
-    bool hasFile = attachedFileName != null;
+    bool hasFile = attachedFileName != null ||
+        (!_removeExistingReceipt &&
+            _existingReceiptUrl != null &&
+            _existingReceiptUrl!.isNotEmpty);
 
     return Card(
       elevation: 0,

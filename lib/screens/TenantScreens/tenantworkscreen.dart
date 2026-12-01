@@ -76,14 +76,19 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final allWorks = snapshot.data!.docs
+          final workEntries = snapshot.data!.docs
               .map(
-                (doc) => WorkMaintenanceModel.fromJson(
-                  doc.data() as Map<String, dynamic>,
+                (doc) => (
+                  docId: doc.id,
+                  work: WorkMaintenanceModel.fromJson(
+                    doc.data() as Map<String, dynamic>,
+                  ),
                 ),
               )
               .toList()
-            ..sort((a, b) => b.date.compareTo(a.date));
+            ..sort((a, b) => b.work.date.compareTo(a.work.date));
+
+          final allWorks = workEntries.map((e) => e.work).toList();
 
           double ownerCost = 0;
           int ownerCount = 0;
@@ -102,7 +107,8 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
 
           final totalExpense = ownerCost + tenantCost;
 
-          final filteredWorks = allWorks.where((work) {
+          final filteredWorks = workEntries.where((entry) {
+            final work = entry.work;
             final matchesFilter =
                 selectedFilter == 'All' || work.paidBy == selectedFilter;
             final matchesSearch = work.workTitle.toLowerCase().contains(
@@ -281,11 +287,13 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                     itemCount: filteredWorks.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final item = filteredWorks[index];
+                      final entry = filteredWorks[index];
+                      final item = entry.work;
+                      final docId = entry.docId;
                       final isOwner = item.paidBy == 'Owner';
 
                       return InkWell(
-                        onTap: () => _showWorkDetailDialog(item),
+                        onTap: () => _showWorkDetailDialog(item, docId),
                         borderRadius: BorderRadius.circular(16),
                         child: AppCard(
                           padding: const EdgeInsets.symmetric(
@@ -368,26 +376,72 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                'Rs. ${item.amount.toInt()}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Print Work Voucher',
-                                icon: const Icon(
-                                  Icons.print_rounded,
-                                  size: 18,
-                                  color: AppColors.primary,
-                                ),
-                                onPressed: () =>
-                                    MaintenanceReceiptPdf.printSingleWork(
-                                      tenant: widget.tenant,
-                                      work: item,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'Rs. ${item.amount.toInt()}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                      color: AppColors.textPrimary,
                                     ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Print Work Voucher',
+                                        icon: const Icon(
+                                          Icons.print_rounded,
+                                          size: 18,
+                                          color: AppColors.primary,
+                                        ),
+                                        padding: const EdgeInsets.all(4),
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () =>
+                                            MaintenanceReceiptPdf.printSingleWork(
+                                              tenant: widget.tenant,
+                                              work: item,
+                                            ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Edit Work',
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 18,
+                                          color: AppColors.textMuted,
+                                        ),
+                                        padding: const EdgeInsets.all(4),
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                AddMaintenanceScreen(
+                                                  tenant: widget.tenant,
+                                                  existingWork: item,
+                                                  existingDocId: docId,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Delete Work',
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 18,
+                                          color: AppColors.danger,
+                                        ),
+                                        padding: const EdgeInsets.all(4),
+                                        constraints: const BoxConstraints(),
+                                        onPressed: () =>
+                                            _confirmDeleteWork(docId, item),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -524,10 +578,10 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
     );
   }
 
-  void _showWorkDetailDialog(WorkMaintenanceModel item) {
+  void _showWorkDetailDialog(WorkMaintenanceModel item, String docId) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(item.workTitle),
         content: SingleChildScrollView(
@@ -570,7 +624,33 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
         actions: [
           TextButton.icon(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AddMaintenanceScreen(
+                    tenant: widget.tenant,
+                    existingWork: item,
+                    existingDocId: docId,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit'),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _confirmDeleteWork(docId, item);
+            },
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Delete'),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
               MaintenanceReceiptPdf.printSingleWork(
                 tenant: widget.tenant,
                 work: item,
@@ -579,13 +659,57 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
             icon: const Icon(Icons.print_rounded, size: 18),
             label: const Text('Print'),
           ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteWork(
+    String docId,
+    WorkMaintenanceModel item,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Delete Maintenance Entry'),
+        content: Text(
+          'Are you sure you want to delete "${item.workTitle}" (Rs. ${item.amount.toInt()})?',
+        ),
+        actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
+    if (confirmed != true || houseId == null) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('houses')
+          .doc(houseId)
+          .collection('tenant')
+          .doc(widget.tenant.id)
+          .collection('maintenancework')
+          .doc(docId)
+          .delete();
+      if (mounted) {
+        AppSnackBar.showSuccess(
+          context,
+          'Maintenance entry "${item.workTitle}" deleted successfully.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Failed to delete maintenance entry: $e');
+      }
+    }
   }
 }
 

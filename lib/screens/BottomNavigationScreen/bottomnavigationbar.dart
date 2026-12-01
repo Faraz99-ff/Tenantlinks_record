@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../TenantScreens/reportscreen.dart';
 import '../TenantScreens/tenantscreen.dart';
 import '../dashboard_screen.dart';
+import '../media_gallery_screen.dart';
 import '../property_screen.dart';
 
 class Bottomnavigationscreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
     PropertiesScreen(),
     TenantsScreen(),
     ReportsScreen(),
+    MediaGalleryScreen(),
   ];
 
   final List<IconData> icons = const [
@@ -28,6 +30,7 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
     Icons.apartment_rounded,
     Icons.people_outline_rounded,
     Icons.assessment_outlined,
+    Icons.photo_library_outlined,
   ];
 
   final List<IconData> activeIcons = const [
@@ -35,6 +38,7 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
     Icons.apartment_rounded,
     Icons.people_rounded,
     Icons.assessment_rounded,
+    Icons.photo_library_rounded,
   ];
 
   final List<String> labels = const [
@@ -42,6 +46,7 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
     'Properties',
     'Tenants',
     'Reports',
+    'Gallery',
   ];
 
   @override
@@ -60,8 +65,8 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(24),
@@ -87,8 +92,8 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 220),
                         height: 3,
-                        width: isSelected ? 22 : 0,
-                        margin: const EdgeInsets.only(bottom: 5),
+                        width: isSelected ? 20 : 0,
+                        margin: const EdgeInsets.only(bottom: 4),
                         decoration: BoxDecoration(
                           color: AppColors.primary,
                           borderRadius: BorderRadius.circular(2),
@@ -97,8 +102,8 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 220),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
+                          horizontal: 10,
+                          vertical: 5,
                         ),
                         decoration: BoxDecoration(
                           color: isSelected
@@ -111,14 +116,16 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
                           color: isSelected
                               ? AppColors.primary
                               : AppColors.textMuted,
-                          size: 22,
+                          size: 21,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         labels[index],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 10.5,
                           fontWeight: isSelected
                               ? FontWeight.w700
                               : FontWeight.w500,

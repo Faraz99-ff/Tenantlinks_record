@@ -63,6 +63,55 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
   }
 
   Future<void> _updateProfilePhoto() async {
+    final hasPhoto = _currentImageUrl != null && _currentImageUrl!.isNotEmpty;
+    if (!hasPhoto) {
+      await _pickAndUploadPhoto();
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('Change Profile Photo'),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _pickAndUploadPhoto();
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.danger,
+              ),
+              title: const Text(
+                'Remove Profile Photo',
+                style: TextStyle(color: AppColors.danger),
+              ),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                await _executeFirebaseUpdate({'imageUrl': ''}, () {
+                  _currentImageUrl = '';
+                  widget.tenant.imageUrl = '';
+                });
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       imageQuality: 75,
@@ -87,6 +136,51 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
       }
     } finally {
       if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  Future<void> _confirmDeleteTenant() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Delete Resident'),
+        content: Text(
+          'Are you sure you want to remove $_currentName permanently?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final houseId = await resolveTenantHouseId(widget.tenant);
+      if (houseId == null || widget.tenant.id == null) return;
+      await FirebaseFirestore.instance
+          .collection('houses')
+          .doc(houseId)
+          .collection('tenant')
+          .doc(widget.tenant.id)
+          .delete();
+      if (!mounted) return;
+      AppSnackBar.showSuccess(
+        context,
+        '$_currentName has been removed.',
+      );
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Failed to delete resident: $e');
+      }
     }
   }
 
@@ -421,6 +515,7 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              tooltip: 'Edit Bio',
                               icon: const Icon(
                                 Icons.edit_outlined,
                                 color: Colors.white,
@@ -432,12 +527,25 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
                             ),
                             const SizedBox(width: 6),
                             IconButton(
+                              tooltip: 'Edit Tenancy Details',
                               icon: const Icon(
                                 Icons.tune_rounded,
                                 color: Colors.white,
                                 size: 20,
                               ),
                               onPressed: _showEditDetailsDialog,
+                              padding: const EdgeInsets.all(6),
+                              constraints: const BoxConstraints(),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              tooltip: 'Delete Resident',
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                              onPressed: _confirmDeleteTenant,
                               padding: const EdgeInsets.all(6),
                               constraints: const BoxConstraints(),
                             ),
@@ -676,11 +784,7 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
             children: [
               _buildPillNavItem(0, Icons.info_outline_rounded, 'Overview'),
               _buildPillNavItem(1, Icons.people_outline_rounded, 'Members'),
-              _buildPillNavItem(
-                2,
-                Icons.monetization_on_outlined,
-                'Rent',
-              ),
+              _buildPillNavItem(2, Icons.monetization_on_outlined, 'Rent'),
               _buildPillNavItem(3, Icons.build_rounded, 'Work'),
             ],
           ),

@@ -191,7 +191,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                       itemCount: houses.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
+                        final doc = docs[index];
                         final housedetail = houses[index];
+                        housedetail.id ??= doc.id;
                         final hasLocal =
                             !kIsWeb &&
                             housedetail.localImage.isNotEmpty &&
@@ -214,6 +216,12 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             title: housedetail.houseName,
                             address: housedetail.location,
                             portions: housedetail.portionType,
+                            onEdit: () => showDialog(
+                              context: context,
+                              builder: (_) =>
+                                  AddHouseDialog(existingHouse: housedetail),
+                            ),
+                            onDelete: () => _confirmDeleteHouse(housedetail),
                           ),
                         );
                       },
@@ -226,6 +234,47 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
       ),
     );
   }
+
+  Future<void> _confirmDeleteHouse(HouseModel house) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Delete Property'),
+        content: Text(
+          'Are you sure you want to delete "${house.houseName.trim()}"? This will remove the property record.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || house.id == null) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('houses')
+          .doc(house.id)
+          .delete();
+      if (mounted) {
+        AppSnackBar.showSuccess(
+          context,
+          'Property "${house.houseName.trim()}" deleted successfully.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Failed to delete property: $e');
+      }
+    }
+  }
 }
 
 class PropertyCard extends StatelessWidget {
@@ -233,6 +282,8 @@ class PropertyCard extends StatelessWidget {
   final String title;
   final String address;
   final String portions;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const PropertyCard({
     super.key,
@@ -240,6 +291,8 @@ class PropertyCard extends StatelessWidget {
     required this.title,
     required this.address,
     required this.portions,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
@@ -311,17 +364,35 @@ class PropertyCard extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: const BoxDecoration(
-              color: AppColors.primaryLight,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.primary,
-              size: 18,
-            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onEdit != null)
+                IconButton(
+                  tooltip: 'Edit Property',
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                  onPressed: onEdit,
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
+                ),
+              const SizedBox(height: 6),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Delete Property',
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.danger,
+                    size: 20,
+                  ),
+                  onPressed: onDelete,
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
+                ),
+            ],
           ),
         ],
       ),

@@ -15,8 +15,15 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_ui.dart';
 
 class AddRentPaymentScreen extends StatefulWidget {
-  const AddRentPaymentScreen({super.key, required this.tenant});
+  const AddRentPaymentScreen({
+    super.key,
+    required this.tenant,
+    this.existingPayment,
+    this.existingDocId,
+  });
   final PropertyFormModel tenant;
+  final PaymentModel? existingPayment;
+  final String? existingDocId;
 
   @override
   State<AddRentPaymentScreen> createState() => _AddRentPaymentScreenState();
@@ -46,15 +53,51 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
   late double _rentAmount;
   String? _proofFileName;
   Uint8List? _proofBytes;
+  String? _existingProofUrl;
+  bool _removeExistingProof = false;
   bool _isSaving = false;
+
+  bool get _isEditing =>
+      widget.existingPayment != null && widget.existingDocId != null;
 
   @override
   void initState() {
     super.initState();
-    _rentAmount = widget.tenant.monthlyAmount;
-    _paidAmountController.text = _rentAmount.toStringAsFixed(0);
-    _dateController.text = DateFormat('dd MMM yyyy').format(DateTime.now());
-    _monthController.text = DateFormat('MMMM yyyy').format(DateTime.now());
+    final existing = widget.existingPayment;
+    _rentAmount = existing?.totalMonthlyRent ?? widget.tenant.monthlyAmount;
+    if (existing != null) {
+      _paidAmountController.text = existing.amountPaid.toInt().toString();
+      _dateController.text = existing.date;
+      _monthController.text = existing.month;
+      _notesController.text = existing.notes;
+      _maintenanceDeductionController.text =
+          (existing.maintenanceDeduction ?? 0).toInt().toString();
+      _deductionReasonController.text = existing.deductionReason ?? '';
+      _advanceDeductionController.text =
+          (existing.advanceDeduction ?? 0).toInt().toString();
+      _additionalAdvanceController.text =
+          (existing.additionalAdvance ?? 0).toInt().toString();
+      _transactionIdController.text = existing.transactionId ?? '';
+      const methods = [
+        'Cash',
+        'EasyPaisa',
+        'Advance',
+        'Bank Transfer',
+        'Cheque',
+      ];
+      _paymentMethod = methods.contains(existing.method)
+          ? existing.method
+          : 'Cash';
+      const statuses = ['Paid', 'Partial', 'Unpaid', 'Leave'];
+      _rentStatus = statuses.contains(existing.displayStatus)
+          ? existing.displayStatus
+          : 'Paid';
+      _existingProofUrl = existing.paymentProofUrl;
+    } else {
+      _paidAmountController.text = _rentAmount.toStringAsFixed(0);
+      _dateController.text = DateFormat('dd MMM yyyy').format(DateTime.now());
+      _monthController.text = DateFormat('MMMM yyyy').format(DateTime.now());
+    }
   }
 
   @override
@@ -161,9 +204,9 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          "Add Rent Payment",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          _isEditing ? "Edit Rent Payment" : "Add Rent Payment",
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
       body: SingleChildScrollView(
@@ -414,41 +457,68 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.grey.shade300),
                         ),
-                        child: _proofBytes != null
+                        child: (_proofBytes != null ||
+                                (!_removeExistingProof &&
+                                    _existingProofUrl != null &&
+                                    _existingProofUrl!.isNotEmpty))
                             ? Row(
                                 children: [
-                                  (_proofFileName ?? '').toLowerCase().endsWith(
-                                        '.pdf',
-                                      )
-                                      ? Container(
-                                          width: 48,
-                                          height: 48,
-                                          decoration: BoxDecoration(
-                                            color: Colors.red.shade50,
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.picture_as_pdf,
-                                            color: Colors.red,
-                                          ),
-                                        )
-                                      : ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          child: Image.memory(
-                                            _proofBytes!,
+                                  if (_proofBytes != null)
+                                    (_proofFileName ?? '')
+                                            .toLowerCase()
+                                            .endsWith('.pdf')
+                                        ? Container(
                                             width: 48,
                                             height: 48,
-                                            fit: BoxFit.cover,
-                                          ),
-                                        ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.red.shade50,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: const Icon(
+                                              Icons.picture_as_pdf,
+                                              color: Colors.red,
+                                            ),
+                                          )
+                                        : ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            child: Image.memory(
+                                              _proofBytes!,
+                                              width: 48,
+                                              height: 48,
+                                              fit: BoxFit.cover,
+                                            ),
+                                          )
+                                  else if (_existingProofUrl!
+                                      .toLowerCase()
+                                      .endsWith('.pdf'))
+                                    Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: Colors.red.shade50,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(
+                                        Icons.picture_as_pdf,
+                                        color: Colors.red,
+                                      ),
+                                    )
+                                  else
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        _existingProofUrl!,
+                                        width: 48,
+                                        height: 48,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
-                                      _proofFileName ?? 'Receipt selected',
+                                      _proofFileName ?? 'Attached Receipt',
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: Color(0xFF1E7E44),
@@ -464,6 +534,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                                     onPressed: () => setState(() {
                                       _proofFileName = null;
                                       _proofBytes = null;
+                                      _removeExistingProof = true;
                                     }),
                                   ),
                                 ],
@@ -569,9 +640,9 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                     color: Colors.white,
                   ),
                 )
-              : const Text(
-                  "Save Payment",
-                  style: TextStyle(
+              : Text(
+                  _isEditing ? "Update Payment" : "Save Payment",
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -597,7 +668,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
         return;
       }
 
-      String? proofUrl;
+      String? proofUrl = _removeExistingProof ? null : _existingProofUrl;
       if (_proofBytes != null && _proofFileName != null) {
         proofUrl = await CloudinaryService.uploadBytes(
           _proofBytes!,
@@ -612,7 +683,9 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
           .collection("tenant")
           .doc(widget.tenant.id)
           .collection("monthlyRent");
-      final docRef = rentCol.doc();
+      final docRef = _isEditing
+          ? rentCol.doc(widget.existingDocId)
+          : rentCol.doc();
 
       final remainingAdvance = _computedRemainingAdvance;
       final deductionReason = _deductionReasonController.text.trim();
@@ -625,7 +698,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
         date: _dateController.text.trim(),
         method: _paymentMethod,
         notes: _notesController.text.trim(),
-        createdAt: DateTime.now(),
+        createdAt: widget.existingPayment?.createdAt ?? DateTime.now(),
         status: _rentStatus,
         totalMonthlyRent: _rentAmount,
         maintenanceDeduction: _maintenanceDeduction,
@@ -654,20 +727,24 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
       widget.tenant.status = _rentStatus;
       widget.tenant.rentreceivedmonth = _dateController.text.trim();
 
-      await NotificationService.logRentAdded(
-        tenantId: widget.tenant.id ?? '',
-        tenantName: widget.tenant.fullName,
-        houseId: houseId,
-        month: data.month,
-        amountPaid: data.amountPaid,
-        method: data.method,
-        status: _rentStatus,
-      );
+      if (!_isEditing) {
+        await NotificationService.logRentAdded(
+          tenantId: widget.tenant.id ?? '',
+          tenantName: widget.tenant.fullName,
+          houseId: houseId,
+          month: data.month,
+          amountPaid: data.amountPaid,
+          method: data.method,
+          status: _rentStatus,
+        );
+      }
 
       if (mounted) {
         AppSnackBar.showSuccess(
           context,
-          'Rent payment of Rs. ${data.amountPaid.toInt()} recorded for ${data.month}.',
+          _isEditing
+              ? 'Rent payment for ${data.month} updated successfully.'
+              : 'Rent payment of Rs. ${data.amountPaid.toInt()} recorded for ${data.month}.',
         );
         Navigator.pop(context);
       }

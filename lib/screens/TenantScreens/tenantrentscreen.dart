@@ -21,10 +21,14 @@ class RentScreen extends StatefulWidget {
 class _RentScreenState extends State<RentScreen> {
   final NumberFormat _numFmt = NumberFormat('#,##0');
 
-  void _showPaymentDetailsDialog(PaymentModel rent) {
+  void _showPaymentDetailsDialog(
+    PaymentModel rent,
+    String houseId,
+    String docId,
+  ) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -110,22 +114,93 @@ class _RentScreenState extends State<RentScreen> {
         actions: [
           TextButton.icon(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AddRentPaymentScreen(
+                    tenant: widget.tenant,
+                    existingPayment: rent,
+                    existingDocId: docId,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit'),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _confirmDeleteRent(houseId, docId, rent);
+            },
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Delete'),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
               RentReceiptPdf.printReceipt(
                 tenant: widget.tenant,
                 payment: rent,
               );
             },
             icon: const Icon(Icons.print_rounded, size: 18),
-            label: const Text('Print Receipt'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+            label: const Text('Print'),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _confirmDeleteRent(
+    String houseId,
+    String docId,
+    PaymentModel rent,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Delete Rent Entry'),
+        content: Text(
+          'Are you sure you want to delete the rent record for ${rent.month} (Rs. ${rent.amountPaid.toInt()})?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('houses')
+          .doc(houseId)
+          .collection('tenant')
+          .doc(widget.tenant.id)
+          .collection('monthlyRent')
+          .doc(docId)
+          .delete();
+      if (mounted) {
+        AppSnackBar.showSuccess(
+          context,
+          'Rent payment for ${rent.month} deleted successfully.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Failed to delete rent entry: $e');
+      }
+    }
   }
 
   Widget _detailRow(String label, String value) {
@@ -197,12 +272,17 @@ class _RentScreenState extends State<RentScreen> {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              final monthlyRent = (rentSnapshot.data?.docs ?? [])
+              final rentEntries = (rentSnapshot.data?.docs ?? [])
                   .map(
-                    (e) =>
-                        PaymentModel.fromJson(e.data() as Map<String, dynamic>),
+                    (e) => (
+                      docId: e.id,
+                      payment: PaymentModel.fromJson(
+                        e.data() as Map<String, dynamic>,
+                      ),
+                    ),
                   )
                   .toList();
+              final monthlyRent = rentEntries.map((e) => e.payment).toList();
 
               double totalPaidAllTime = 0;
               for (final r in monthlyRent) {
@@ -324,7 +404,9 @@ class _RentScreenState extends State<RentScreen> {
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 10),
                             itemBuilder: (context, index) {
-                              final rent = monthlyRent[index];
+                              final entry = rentEntries[index];
+                              final rent = entry.payment;
+                              final docId = entry.docId;
                               final maintDed =
                                   rent.maintenanceDeduction?.toInt() ?? 0;
                               final advDed =
@@ -334,7 +416,11 @@ class _RentScreenState extends State<RentScreen> {
                                   rent.paymentProofUrl!.isNotEmpty;
 
                               return InkWell(
-                                onTap: () => _showPaymentDetailsDialog(rent),
+                                onTap: () => _showPaymentDetailsDialog(
+                                  rent,
+                                  houseId,
+                                  docId,
+                                ),
                                 borderRadius: BorderRadius.circular(16),
                                 child: AppCard(
                                   padding: const EdgeInsets.all(14),
@@ -433,19 +519,75 @@ class _RentScreenState extends State<RentScreen> {
                                           ],
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      IconButton(
-                                        tooltip: 'Print Official Receipt',
-                                        icon: const Icon(
-                                          Icons.print_rounded,
-                                          color: AppColors.primary,
-                                          size: 20,
-                                        ),
-                                        onPressed: () =>
-                                            RentReceiptPdf.printReceipt(
-                                              tenant: widget.tenant,
-                                              payment: rent,
+                                      const SizedBox(width: 4),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: 'Print Official Receipt',
+                                            icon: const Icon(
+                                              Icons.print_rounded,
+                                              color: AppColors.primary,
+                                              size: 19,
                                             ),
+                                            padding: const EdgeInsets.all(4),
+                                            constraints: const BoxConstraints(),
+                                            onPressed: () =>
+                                                RentReceiptPdf.printReceipt(
+                                                  tenant: widget.tenant,
+                                                  payment: rent,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              IconButton(
+                                                tooltip: 'Edit Rent',
+                                                icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                  color: AppColors.textMuted,
+                                                  size: 18,
+                                                ),
+                                                padding: const EdgeInsets.all(
+                                                  4,
+                                                ),
+                                                constraints:
+                                                    const BoxConstraints(),
+                                                onPressed: () => Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        AddRentPaymentScreen(
+                                                          tenant: widget.tenant,
+                                                          existingPayment: rent,
+                                                          existingDocId: docId,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Delete Rent',
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  color: AppColors.danger,
+                                                  size: 18,
+                                                ),
+                                                padding: const EdgeInsets.all(
+                                                  4,
+                                                ),
+                                                constraints:
+                                                    const BoxConstraints(),
+                                                onPressed: () =>
+                                                    _confirmDeleteRent(
+                                                      houseId,
+                                                      docId,
+                                                      rent,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),

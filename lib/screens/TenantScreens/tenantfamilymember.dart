@@ -233,25 +233,47 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
                   ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: AppColors.danger,
-                  size: 20,
-                ),
-                onPressed: () async {
-                  await FirebaseFirestore.instance
-                      .collection('houses')
-                      .doc(houseId)
-                      .collection('tenant')
-                      .doc(widget.tenant.id)
-                      .collection('familymember')
-                      .doc(memberId)
-                      .delete();
-                  if (context.mounted) {
-                    AppSnackBar.showInfo(context, 'Family member removed.');
-                  }
-                },
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit Member',
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: AppColors.primary,
+                      size: 19,
+                    ),
+                    onPressed: () => _showAddMemberDialog(
+                      context,
+                      houseId,
+                      existingId: memberId,
+                      existingName: name,
+                      existingRelation: relation,
+                      existingAge: age,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete Member',
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: AppColors.danger,
+                      size: 20,
+                    ),
+                    onPressed: () async {
+                      await FirebaseFirestore.instance
+                          .collection('houses')
+                          .doc(houseId)
+                          .collection('tenant')
+                          .doc(widget.tenant.id)
+                          .collection('familymember')
+                          .doc(memberId)
+                          .delete();
+                      if (context.mounted) {
+                        AppSnackBar.showInfo(context, 'Family member removed.');
+                      }
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -260,12 +282,30 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
     );
   }
 
-  Future<void> _showAddMemberDialog(BuildContext context, String houseId) {
+  Future<void> _showAddMemberDialog(
+    BuildContext context,
+    String houseId, {
+    String? existingId,
+    String? existingName,
+    String? existingRelation,
+    String? existingAge,
+  }) {
+    final isEditing = existingId != null;
+    if (isEditing) {
+      nameController.text = existingName ?? '';
+      relationController.text = existingRelation ?? '';
+      ageController.text = (existingAge == '-' ? '' : existingAge) ?? '';
+    } else {
+      nameController.clear();
+      relationController.clear();
+      ageController.clear();
+    }
+
     return showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Add Family Member'),
+        title: Text(isEditing ? 'Edit Family Member' : 'Add Family Member'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -301,13 +341,13 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
                 return;
               }
               try {
-                final docRef = FirebaseFirestore.instance
+                final colRef = FirebaseFirestore.instance
                     .collection('houses')
                     .doc(houseId)
                     .collection('tenant')
                     .doc(widget.tenant.id)
-                    .collection('familymember')
-                    .doc();
+                    .collection('familymember');
+                final docRef = isEditing ? colRef.doc(existingId) : colRef.doc();
 
                 final data = FamilyMember(
                   id: docRef.id,
@@ -324,7 +364,9 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
                 if (context.mounted) {
                   AppSnackBar.showSuccess(
                     context,
-                    'Family member added successfully.',
+                    isEditing
+                        ? 'Family member updated successfully.'
+                        : 'Family member added successfully.',
                   );
                 }
               } catch (e) {
@@ -332,12 +374,12 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
                 if (context.mounted) {
                   AppSnackBar.showError(
                     context,
-                    'Failed to add family member.',
+                    'Failed to save family member.',
                   );
                 }
               }
             },
-            child: const Text('Add Member'),
+            child: Text(isEditing ? 'Update Member' : 'Add Member'),
           ),
         ],
       ),
