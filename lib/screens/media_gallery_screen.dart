@@ -12,6 +12,35 @@ import '../widgets/app_ui.dart';
 
 enum _MediaCategory { property, person, rentReceipt, workReceipt }
 
+enum _GalleryFolder {
+  root,
+  persons,
+  personDetail,
+  properties,
+  rentReceipts,
+  workReceipts,
+  missing,
+}
+
+class _PersonFolderSummary {
+  final String tenantId;
+  final String name;
+  final String subtitle;
+  final String? avatarUrl;
+  final List<_MediaItem> items;
+
+  _PersonFolderSummary({
+    required this.tenantId,
+    required this.name,
+    required this.subtitle,
+    required this.avatarUrl,
+    required this.items,
+  });
+
+  int get withMediaCount => items.where((e) => e.hasMedia).length;
+  int get missingCount => items.length - withMediaCount;
+}
+
 class _MediaItem {
   final DocumentReference docRef;
   final String fieldName;
@@ -22,6 +51,8 @@ class _MediaItem {
   final _MediaCategory category;
   final String folder;
   final bool allowPdf;
+  final String? tenantId;
+  final String? tenantName;
 
   _MediaItem({
     required this.docRef,
@@ -33,6 +64,8 @@ class _MediaItem {
     required this.category,
     required this.folder,
     required this.allowPdf,
+    this.tenantId,
+    this.tenantName,
   });
 
   bool get hasMedia => url != null;
@@ -61,7 +94,12 @@ class MediaGalleryScreen extends StatefulWidget {
 
 class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedFilter = 'All'; // 'All', 'Properties', 'People', 'Receipts'
+  String _selectedFilter = 'All';
+  String _subFilter = 'All'; // 'All', 'WithMedia', 'Missing'
+  bool _flatGridView = false;
+  _GalleryFolder _currentFolder = _GalleryFolder.root;
+  String? _selectedPersonId;
+  String _selectedPersonName = '';
   bool _isBusy = false;
 
   late final Stream<QuerySnapshot> _housesStream;
@@ -488,389 +526,1209 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
     }
   }
 
+  void _navigateBackFolder() {
+    setState(() {
+      _subFilter = 'All';
+      if (_currentFolder == _GalleryFolder.personDetail) {
+        _currentFolder = _GalleryFolder.persons;
+        _selectedPersonId = null;
+        _selectedPersonName = '';
+      } else {
+        _currentFolder = _GalleryFolder.root;
+      }
+    });
+  }
+
+  void _openFolder(_GalleryFolder folder, {String? personId, String? personName}) {
+    setState(() {
+      _flatGridView = false;
+      _currentFolder = folder;
+      _subFilter = 'All';
+      _selectedPersonId = personId;
+      _selectedPersonName = personName ?? '';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: StreamBuilder<QuerySnapshot>(
-          stream: _housesStream,
-          builder: (context, housesSnap) {
-            return StreamBuilder<QuerySnapshot>(
-              stream: _tenantsStream,
-              builder: (context, tenantsSnap) {
-                return StreamBuilder<QuerySnapshot>(
-                  stream: _rentsStream,
-                  builder: (context, rentsSnap) {
-                    return StreamBuilder<QuerySnapshot>(
-                      stream: _worksStream,
-                      builder: (context, worksSnap) {
-                        final Map<String, String> tenantNames = {};
-                        final List<_MediaItem> allTargets = [];
+    final canPopRoute = _flatGridView || _currentFolder == _GalleryFolder.root;
+    return PopScope(
+      canPop: canPopRoute,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _navigateBackFolder();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: StreamBuilder<QuerySnapshot>(
+            stream: _housesStream,
+            builder: (context, housesSnap) {
+              return StreamBuilder<QuerySnapshot>(
+                stream: _tenantsStream,
+                builder: (context, tenantsSnap) {
+                  return StreamBuilder<QuerySnapshot>(
+                    stream: _rentsStream,
+                    builder: (context, rentsSnap) {
+                      return StreamBuilder<QuerySnapshot>(
+                        stream: _worksStream,
+                        builder: (context, worksSnap) {
+                          final Map<String, String> tenantNames = {};
+                          final Map<String, String> tenantSubtitles = {};
+                          final Map<String, String?> tenantAvatars = {};
+                          final Map<String, String> tenantIdByName = {};
+                          final List<_MediaItem> allTargets = [];
 
-                        for (final doc in housesSnap.data?.docs ?? []) {
-                          final data = doc.data() as Map<String, dynamic>;
-                          final url = normalizeMediaUrl(data['imageUrl']);
-                          allTargets.add(
-                            _MediaItem(
-                              docRef: doc.reference,
-                              fieldName: 'imageUrl',
-                              clearValue: null,
-                              url: url,
-                              title: (data['houseName'] ?? 'Property')
-                                  .toString()
-                                  .trim(),
-                              subtitle: (data['location'] ?? '').toString(),
-                              category: _MediaCategory.property,
-                              folder: CloudinaryService.housesFolder,
-                              allowPdf: false,
-                            ),
-                          );
-                        }
+                          for (final doc in housesSnap.data?.docs ?? []) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final url = normalizeMediaUrl(data['imageUrl']);
+                            allTargets.add(
+                              _MediaItem(
+                                docRef: doc.reference,
+                                fieldName: 'imageUrl',
+                                clearValue: null,
+                                url: url,
+                                title: (data['houseName'] ?? 'Property')
+                                    .toString()
+                                    .trim(),
+                                subtitle: (data['location'] ?? '').toString(),
+                                category: _MediaCategory.property,
+                                folder: CloudinaryService.housesFolder,
+                                allowPdf: false,
+                              ),
+                            );
+                          }
 
-                        for (final doc in tenantsSnap.data?.docs ?? []) {
-                          final data = doc.data() as Map<String, dynamic>;
-                          final name = (data['fullName'] ?? 'Resident')
-                              .toString()
-                              .trim();
-                          tenantNames[doc.id] = name;
-                          final url = normalizeMediaUrl(data['imageUrl']);
-                          allTargets.add(
-                            _MediaItem(
-                              docRef: doc.reference,
-                              fieldName: 'imageUrl',
-                              clearValue: null,
-                              url: url,
-                              title: name,
-                              subtitle:
-                                  '${data['selectedPortion'] ?? 'Portion'} • ${data['selectedProperty'] ?? 'Property'}',
-                              category: _MediaCategory.person,
-                              folder: CloudinaryService.peopleFolder,
-                              allowPdf: false,
-                            ),
-                          );
-                        }
+                          for (final doc in tenantsSnap.data?.docs ?? []) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final name = (data['fullName'] ?? 'Resident')
+                                .toString()
+                                .trim();
+                            final sub =
+                                '${data['selectedPortion'] ?? 'Portion'} • ${data['selectedProperty'] ?? 'Property'}';
+                            final url = normalizeMediaUrl(data['imageUrl']);
+                            tenantNames[doc.id] = name;
+                            tenantSubtitles[doc.id] = sub;
+                            tenantAvatars[doc.id] = url;
+                            tenantIdByName[name.toLowerCase()] = doc.id;
+                            allTargets.add(
+                              _MediaItem(
+                                docRef: doc.reference,
+                                fieldName: 'imageUrl',
+                                clearValue: null,
+                                url: url,
+                                title: '$name (Profile)',
+                                subtitle: sub,
+                                category: _MediaCategory.person,
+                                folder: CloudinaryService.peopleFolder,
+                                allowPdf: false,
+                                tenantId: doc.id,
+                                tenantName: name,
+                              ),
+                            );
+                          }
 
-                        for (final doc in rentsSnap.data?.docs ?? []) {
-                          final data = doc.data() as Map<String, dynamic>;
-                          final tenantId = doc.reference.parent.parent?.id;
-                          final tenantName =
-                              tenantNames[tenantId] ?? 'Rent Payment';
-                          final url = normalizeMediaUrl(
-                            data['paymentProofUrl'],
-                          );
-                          allTargets.add(
-                            _MediaItem(
-                              docRef: doc.reference,
-                              fieldName: 'paymentProofUrl',
-                              clearValue: null,
-                              url: url,
-                              title: '$tenantName — ${data['month'] ?? ''}',
-                              subtitle:
-                                  'Rs. ${data['amountPaid'] ?? 0} • ${data['method'] ?? 'Cash'}',
-                              category: _MediaCategory.rentReceipt,
-                              folder: CloudinaryService.receiptsFolder,
-                              allowPdf: true,
-                            ),
-                          );
-                        }
+                          for (final doc in rentsSnap.data?.docs ?? []) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final tenantId = doc.reference.parent.parent?.id;
+                            final tenantName =
+                                tenantNames[tenantId] ?? 'Rent Payment';
+                            final url = normalizeMediaUrl(
+                              data['paymentProofUrl'],
+                            );
+                            allTargets.add(
+                              _MediaItem(
+                                docRef: doc.reference,
+                                fieldName: 'paymentProofUrl',
+                                clearValue: null,
+                                url: url,
+                                title: '$tenantName — ${data['month'] ?? ''}',
+                                subtitle:
+                                    'Rs. ${data['amountPaid'] ?? 0} • ${data['method'] ?? 'Cash'}',
+                                category: _MediaCategory.rentReceipt,
+                                folder: CloudinaryService.receiptsFolder,
+                                allowPdf: true,
+                                tenantId: tenantId,
+                                tenantName: tenantName,
+                              ),
+                            );
+                          }
 
-                        for (final doc in worksSnap.data?.docs ?? []) {
-                          final data = doc.data() as Map<String, dynamic>;
-                          final url = normalizeMediaUrl(data['receiptUrl']);
-                          allTargets.add(
-                            _MediaItem(
-                              docRef: doc.reference,
-                              fieldName: 'receiptUrl',
-                              clearValue: null,
-                              url: url,
-                              title: (data['workTitle'] ?? 'Maintenance Work')
-                                  .toString(),
-                              subtitle:
-                                  '${data['tenantName'] ?? ''} • Rs. ${data['amount'] ?? 0}',
-                              category: _MediaCategory.workReceipt,
-                              folder: CloudinaryService.receiptsFolder,
-                              allowPdf: true,
-                            ),
-                          );
-                        }
+                          for (final doc in worksSnap.data?.docs ?? []) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final parentTenantId =
+                                doc.reference.parent.parent?.id;
+                            final rawName = (data['tenantName'] ?? '')
+                                .toString()
+                                .trim();
+                            final tenantId =
+                                parentTenantId ??
+                                tenantIdByName[rawName.toLowerCase()];
+                            final resolvedName =
+                                tenantNames[tenantId] ??
+                                (rawName.isNotEmpty ? rawName : 'Unassigned');
+                            final url = normalizeMediaUrl(data['receiptUrl']);
+                            allTargets.add(
+                              _MediaItem(
+                                docRef: doc.reference,
+                                fieldName: 'receiptUrl',
+                                clearValue: null,
+                                url: url,
+                                title: (data['workTitle'] ?? 'Maintenance Work')
+                                    .toString(),
+                                subtitle:
+                                    '$resolvedName • Rs. ${data['amount'] ?? 0}',
+                                category: _MediaCategory.workReceipt,
+                                folder: CloudinaryService.receiptsFolder,
+                                allowPdf: true,
+                                tenantId: tenantId,
+                                tenantName: resolvedName,
+                              ),
+                            );
+                          }
 
-                        final withMediaCount = allTargets
-                            .where((e) => e.hasMedia)
-                            .length;
-                        final missingCount = allTargets.length - withMediaCount;
-                        final propertiesCount = allTargets
-                            .where((e) => e.category == _MediaCategory.property)
-                            .length;
-                        final peopleCount = allTargets
-                            .where((e) => e.category == _MediaCategory.person)
-                            .length;
-                        final receiptsCount = allTargets
-                            .where(
-                              (e) =>
-                                  e.category == _MediaCategory.rentReceipt ||
-                                  e.category == _MediaCategory.workReceipt,
-                            )
-                            .length;
+                          // Group person-linked media (profile photo + rent + work receipts)
+                          final Map<String, List<_MediaItem>> groupedByPerson =
+                              {};
+                          for (final id in tenantNames.keys) {
+                            groupedByPerson[id] = [];
+                          }
+                          for (final item in allTargets) {
+                            if (item.category == _MediaCategory.property) {
+                              continue;
+                            }
+                            final key =
+                                item.tenantId ??
+                                'other_${(item.tenantName ?? 'unassigned').toLowerCase()}';
+                            groupedByPerson
+                                .putIfAbsent(key, () => [])
+                                .add(item);
+                          }
 
-                        final q = _searchController.text.trim().toLowerCase();
-                        final filtered = allTargets.where((item) {
-                          final matchesFilter =
-                              _selectedFilter == 'All' ||
-                              (_selectedFilter == 'WithMedia' &&
-                                  item.hasMedia) ||
-                              (_selectedFilter == 'Missing' &&
-                                  !item.hasMedia) ||
-                              (_selectedFilter == 'Properties' &&
-                                  item.category == _MediaCategory.property) ||
-                              (_selectedFilter == 'People' &&
-                                  item.category == _MediaCategory.person) ||
-                              (_selectedFilter == 'Receipts' &&
-                                  (item.category ==
-                                          _MediaCategory.rentReceipt ||
-                                      item.category ==
-                                          _MediaCategory.workReceipt));
-                          final matchesQuery =
-                              q.isEmpty ||
-                              item.title.toLowerCase().contains(q) ||
-                              item.subtitle.toLowerCase().contains(q) ||
-                              item.categoryLabel.toLowerCase().contains(q);
-                          return matchesFilter && matchesQuery;
-                        }).toList();
-
-                        return Stack(
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Header
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    14,
-                                    16,
-                                    12,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Media Gallery',
-                                            style: TextStyle(
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppColors.textPrimary,
-                                              letterSpacing: -0.4,
-                                            ),
-                                          ),
-                                          SizedBox(height: 2),
-                                          Text(
-                                            'View, edit & manage all photos & PDFs',
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              color: AppColors.textMuted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      ElevatedButton.icon(
-                                        onPressed: () =>
-                                            _openAttachMediaDialog(allTargets),
-                                        icon: const Icon(
-                                          Icons.add_photo_alternate_outlined,
-                                          size: 18,
-                                        ),
-                                        label: const Text('Add Media'),
-                                        style: ElevatedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 11,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              14,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                          final List<_PersonFolderSummary> personFolders =
+                              groupedByPerson.entries.map((entry) {
+                                final id = entry.key;
+                                final items = entry.value;
+                                final fallbackName = items.isNotEmpty
+                                    ? (items.first.tenantName ?? 'Tenant')
+                                    : 'Resident';
+                                return _PersonFolderSummary(
+                                  tenantId: id,
+                                  name: tenantNames[id] ?? fallbackName,
+                                  subtitle:
+                                      tenantSubtitles[id] ?? 'Tenant Folder',
+                                  avatarUrl: tenantAvatars[id],
+                                  items: items,
+                                );
+                              }).toList()..sort(
+                                (a, b) => a.name.toLowerCase().compareTo(
+                                  b.name.toLowerCase(),
                                 ),
+                              );
 
-                                // Summary Banner
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                  ),
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          AppColors.primary,
-                                          AppColors.primaryDark,
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      borderRadius: BorderRadius.circular(18),
+                          final withMediaCount = allTargets
+                              .where((e) => e.hasMedia)
+                              .length;
+                          final missingCount =
+                              allTargets.length - withMediaCount;
+                          final propertyItems = allTargets
+                              .where(
+                                (e) => e.category == _MediaCategory.property,
+                              )
+                              .toList();
+                          final personItems = allTargets
+                              .where((e) => e.category == _MediaCategory.person)
+                              .toList();
+                          final rentReceiptItems = allTargets
+                              .where(
+                                (e) => e.category == _MediaCategory.rentReceipt,
+                              )
+                              .toList();
+                          final workReceiptItems = allTargets
+                              .where(
+                                (e) => e.category == _MediaCategory.workReceipt,
+                              )
+                              .toList();
+                          final missingItems = allTargets
+                              .where((e) => !e.hasMedia)
+                              .toList();
+                          final receiptsCount =
+                              rentReceiptItems.length + workReceiptItems.length;
+
+                          final q = _searchController.text.trim().toLowerCase();
+                          final attachTargets =
+                              (!_flatGridView &&
+                                  _currentFolder ==
+                                      _GalleryFolder.personDetail &&
+                                  _selectedPersonId != null)
+                              ? (groupedByPerson[_selectedPersonId!] ??
+                                    allTargets)
+                              : allTargets;
+
+                          return Stack(
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Header
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      14,
+                                      16,
+                                      10,
                                     ),
                                     child: Row(
                                       mainAxisAlignment:
-                                          MainAxisAlignment.spaceAround,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        _bannerStat(
-                                          'All Records',
-                                          '${allTargets.length}',
+                                        const Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Media Gallery',
+                                                style: TextStyle(
+                                                  fontSize: 24,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: AppColors.textPrimary,
+                                                  letterSpacing: -0.4,
+                                                ),
+                                              ),
+                                              SizedBox(height: 2),
+                                              Text(
+                                                'Folders for Persons, Properties & Receipts',
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: AppColors.textMuted,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                        _bannerStat(
-                                          'With Media',
-                                          '$withMediaCount',
-                                        ),
-                                        _bannerStat(
-                                          'Missing (null)',
-                                          '$missingCount',
-                                        ),
-                                        _bannerStat(
-                                          'Receipts',
-                                          '$receiptsCount',
+                                        ElevatedButton.icon(
+                                          onPressed: () =>
+                                              _openAttachMediaDialog(
+                                                attachTargets,
+                                              ),
+                                          icon: const Icon(
+                                            Icons.add_photo_alternate_outlined,
+                                            size: 18,
+                                          ),
+                                          label: const Text('Add Media'),
+                                          style: ElevatedButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 11,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                            ),
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 12),
 
-                                // Search
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                  ),
-                                  child: TextField(
-                                    controller: _searchController,
-                                    decoration: InputDecoration(
-                                      hintText:
-                                          'Search by property, person, or receipt...',
-                                      hintStyle: const TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 13,
-                                      ),
-                                      prefixIcon: const Icon(
-                                        Icons.search_rounded,
-                                        color: AppColors.primary,
-                                      ),
-                                      suffixIcon:
-                                          _searchController.text.isNotEmpty
-                                          ? IconButton(
-                                              icon: const Icon(
-                                                Icons.close,
-                                                size: 18,
-                                              ),
-                                              onPressed: () {
-                                                _searchController.clear();
-                                                setState(() {});
-                                              },
-                                            )
-                                          : null,
+                                  // Summary Banner
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
                                     ),
-                                    onChanged: (_) => setState(() {}),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-
-                                // Filter Chips
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      _filterChip(
-                                        'All (${allTargets.length})',
-                                        'All',
-                                      ),
-                                      _filterChip(
-                                        'With Media ($withMediaCount)',
-                                        'WithMedia',
-                                      ),
-                                      _filterChip(
-                                        'Missing / null ($missingCount)',
-                                        'Missing',
-                                      ),
-                                      _filterChip(
-                                        'Properties ($propertiesCount)',
-                                        'Properties',
-                                      ),
-                                      _filterChip(
-                                        'People ($peopleCount)',
-                                        'People',
-                                      ),
-                                      _filterChip(
-                                        'Receipts ($receiptsCount)',
-                                        'Receipts',
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Media Grid
-                                Expanded(
-                                  child: filtered.isEmpty
-                                      ? const EmptyStateView(
-                                          icon: Icons.photo_library_outlined,
-                                          title: 'No media files found',
-                                          subtitle:
-                                              'Tap "Add Media" above to upload photos or PDF receipts.',
-                                        )
-                                      : GridView.builder(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            16,
-                                            2,
-                                            16,
-                                            24,
-                                          ),
-                                          gridDelegate:
-                                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                                crossAxisCount: 2,
-                                                crossAxisSpacing: 12,
-                                                mainAxisSpacing: 12,
-                                                childAspectRatio: 0.78,
-                                              ),
-                                          itemCount: filtered.length,
-                                          itemBuilder: (_, index) =>
-                                              _buildMediaTile(filtered[index]),
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            AppColors.primary,
+                                            AppColors.primaryDark,
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
                                         ),
-                                ),
-                              ],
-                            ),
-                            if (_isBusy)
-                              Positioned.fill(
-                                child: Container(
-                                  color: Colors.black26,
-                                  child: const Center(
-                                    child: CircularProgressIndicator(),
+                                        borderRadius: BorderRadius.circular(18),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceAround,
+                                        children: [
+                                          _bannerStat(
+                                            'Persons',
+                                            '${personFolders.length}',
+                                          ),
+                                          _bannerStat(
+                                            'With Media',
+                                            '$withMediaCount',
+                                          ),
+                                          _bannerStat(
+                                            'Missing (null)',
+                                            '$missingCount',
+                                          ),
+                                          _bannerStat(
+                                            'Receipts',
+                                            '$receiptsCount',
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  // Search + View Mode Switcher
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextField(
+                                            controller: _searchController,
+                                            decoration: InputDecoration(
+                                              hintText:
+                                                  'Search folder, person, or file...',
+                                              hintStyle: const TextStyle(
+                                                color: AppColors.textMuted,
+                                                fontSize: 13,
+                                              ),
+                                              prefixIcon: const Icon(
+                                                Icons.search_rounded,
+                                                color: AppColors.primary,
+                                              ),
+                                              suffixIcon:
+                                                  _searchController
+                                                      .text
+                                                      .isNotEmpty
+                                                  ? IconButton(
+                                                      icon: const Icon(
+                                                        Icons.close,
+                                                        size: 18,
+                                                      ),
+                                                      onPressed: () {
+                                                        _searchController
+                                                            .clear();
+                                                        setState(() {});
+                                                      },
+                                                    )
+                                                  : null,
+                                            ),
+                                            onChanged: (_) => setState(() {}),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _buildViewModeToggle(),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  // Content Area: Folders Hierarchy vs Flat All-Files Grid
+                                  Expanded(
+                                    child: _flatGridView
+                                        ? _buildFlatGridContent(
+                                            allTargets: allTargets,
+                                            withMediaCount: withMediaCount,
+                                            missingCount: missingCount,
+                                            propertiesCount:
+                                                propertyItems.length,
+                                            peopleCount: personItems.length,
+                                            receiptsCount: receiptsCount,
+                                            query: q,
+                                          )
+                                        : _buildFolderContent(
+                                            allTargets: allTargets,
+                                            personFolders: personFolders,
+                                            groupedByPerson: groupedByPerson,
+                                            propertyItems: propertyItems,
+                                            rentReceiptItems: rentReceiptItems,
+                                            workReceiptItems: workReceiptItems,
+                                            missingItems: missingItems,
+                                            query: q,
+                                          ),
+                                  ),
+                                ],
+                              ),
+                              if (_isBusy)
+                                Positioned.fill(
+                                  child: Container(
+                                    color: Colors.black26,
+                                    child: const Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            );
-          },
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildViewModeToggle() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _viewToggleButton(
+            icon: Icons.folder_outlined,
+            tooltip: 'Folders View',
+            selected: !_flatGridView,
+            onTap: () => setState(() => _flatGridView = false),
+          ),
+          _viewToggleButton(
+            icon: Icons.grid_view_rounded,
+            tooltip: 'All Files Grid',
+            selected: _flatGridView,
+            onTap: () => setState(() => _flatGridView = true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _viewToggleButton({
+    required IconData icon,
+    required String tooltip,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: selected ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFlatGridContent({
+    required List<_MediaItem> allTargets,
+    required int withMediaCount,
+    required int missingCount,
+    required int propertiesCount,
+    required int peopleCount,
+    required int receiptsCount,
+    required String query,
+  }) {
+    final filtered = allTargets.where((item) {
+      final matchesFilter =
+          _selectedFilter == 'All' ||
+          (_selectedFilter == 'WithMedia' && item.hasMedia) ||
+          (_selectedFilter == 'Missing' && !item.hasMedia) ||
+          (_selectedFilter == 'Properties' &&
+              item.category == _MediaCategory.property) ||
+          (_selectedFilter == 'People' &&
+              item.category == _MediaCategory.person) ||
+          (_selectedFilter == 'Receipts' &&
+              (item.category == _MediaCategory.rentReceipt ||
+                  item.category == _MediaCategory.workReceipt));
+      final matchesQuery =
+          query.isEmpty ||
+          item.title.toLowerCase().contains(query) ||
+          item.subtitle.toLowerCase().contains(query) ||
+          item.categoryLabel.toLowerCase().contains(query);
+      return matchesFilter && matchesQuery;
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              _filterChip(
+                'All (${allTargets.length})',
+                'All',
+                currentValue: _selectedFilter,
+                onSelect: (v) => setState(() => _selectedFilter = v),
+              ),
+              _filterChip(
+                'With Media ($withMediaCount)',
+                'WithMedia',
+                currentValue: _selectedFilter,
+                onSelect: (v) => setState(() => _selectedFilter = v),
+              ),
+              _filterChip(
+                'Missing / null ($missingCount)',
+                'Missing',
+                currentValue: _selectedFilter,
+                onSelect: (v) => setState(() => _selectedFilter = v),
+              ),
+              _filterChip(
+                'Properties ($propertiesCount)',
+                'Properties',
+                currentValue: _selectedFilter,
+                onSelect: (v) => setState(() => _selectedFilter = v),
+              ),
+              _filterChip(
+                'People ($peopleCount)',
+                'People',
+                currentValue: _selectedFilter,
+                onSelect: (v) => setState(() => _selectedFilter = v),
+              ),
+              _filterChip(
+                'Receipts ($receiptsCount)',
+                'Receipts',
+                currentValue: _selectedFilter,
+                onSelect: (v) => setState(() => _selectedFilter = v),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(child: _buildItemsGrid(filtered)),
+      ],
+    );
+  }
+
+  Widget _buildFolderContent({
+    required List<_MediaItem> allTargets,
+    required List<_PersonFolderSummary> personFolders,
+    required Map<String, List<_MediaItem>> groupedByPerson,
+    required List<_MediaItem> propertyItems,
+    required List<_MediaItem> rentReceiptItems,
+    required List<_MediaItem> workReceiptItems,
+    required List<_MediaItem> missingItems,
+    required String query,
+  }) {
+    if (_currentFolder == _GalleryFolder.root) {
+      if (query.isNotEmpty) {
+        final matchingPersons = personFolders
+            .where(
+              (p) =>
+                  p.name.toLowerCase().contains(query) ||
+                  p.subtitle.toLowerCase().contains(query),
+            )
+            .toList();
+        final matchingFiles = allTargets
+            .where(
+              (item) =>
+                  item.title.toLowerCase().contains(query) ||
+                  item.subtitle.toLowerCase().contains(query) ||
+                  item.categoryLabel.toLowerCase().contains(query),
+            )
+            .toList();
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: [
+            if (matchingPersons.isNotEmpty) ...[
+              const SectionHeader(title: 'Matching Person Folders'),
+              const SizedBox(height: 8),
+              ...matchingPersons.map(_buildPersonFolderTile),
+              const SizedBox(height: 16),
+            ],
+            SectionHeader(title: 'Matching Files (${matchingFiles.length})'),
+            const SizedBox(height: 8),
+            if (matchingFiles.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 24),
+                child: EmptyStateView(
+                  icon: Icons.folder_off_outlined,
+                  title: 'No matching folders or files',
+                  subtitle: 'Try a different search keyword.',
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.78,
+                ),
+                itemCount: matchingFiles.length,
+                itemBuilder: (_, idx) => _buildMediaTile(matchingFiles[idx]),
+              ),
+          ],
+        );
+      }
+
+      final personMediaTotal = personFolders.fold<int>(
+        0,
+        (total, pf) => total + pf.items.length,
+      );
+      final personWithMedia = personFolders.fold<int>(
+        0,
+        (total, pf) => total + pf.withMediaCount,
+      );
+      final propWithMedia = propertyItems.where((e) => e.hasMedia).length;
+      final rentWithMedia = rentReceiptItems.where((e) => e.hasMedia).length;
+      final workWithMedia = workReceiptItems.where((e) => e.hasMedia).length;
+
+      final rootCards = [
+        _buildCategoryFolderCard(
+          title: 'Persons',
+          subtitle: '${personFolders.length} person folders',
+          countLabel: '$personWithMedia / $personMediaTotal media',
+          icon: Icons.people_alt_rounded,
+          color: AppColors.primary,
+          bgColor: AppColors.primaryLight,
+          onTap: () => _openFolder(_GalleryFolder.persons),
+        ),
+        _buildCategoryFolderCard(
+          title: 'Properties',
+          subtitle: '${propertyItems.length} properties',
+          countLabel: '$propWithMedia / ${propertyItems.length} media',
+          icon: Icons.home_work_rounded,
+          color: AppColors.info,
+          bgColor: AppColors.infoBg,
+          onTap: () => _openFolder(_GalleryFolder.properties),
+        ),
+        _buildCategoryFolderCard(
+          title: 'Rent Receipts',
+          subtitle: '${rentReceiptItems.length} rent entries',
+          countLabel: '$rentWithMedia / ${rentReceiptItems.length} files',
+          icon: Icons.receipt_long_rounded,
+          color: AppColors.success,
+          bgColor: AppColors.successBg,
+          onTap: () => _openFolder(_GalleryFolder.rentReceipts),
+        ),
+        _buildCategoryFolderCard(
+          title: 'Work Receipts',
+          subtitle: '${workReceiptItems.length} maintenance logs',
+          countLabel: '$workWithMedia / ${workReceiptItems.length} files',
+          icon: Icons.build_circle_rounded,
+          color: AppColors.warning,
+          bgColor: AppColors.warningBg,
+          onTap: () => _openFolder(_GalleryFolder.workReceipts),
+        ),
+        _buildCategoryFolderCard(
+          title: 'Missing (null)',
+          subtitle: '${missingItems.length} without picture',
+          countLabel: 'Tap to upload',
+          icon: Icons.hide_image_outlined,
+          color: AppColors.neutral,
+          bgColor: AppColors.neutralBg,
+          onTap: () => _openFolder(_GalleryFolder.missing),
+        ),
+      ];
+
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.05,
+        ),
+        itemCount: rootCards.length,
+        itemBuilder: (_, idx) => rootCards[idx],
+      );
+    }
+
+    // Sub-pages have a breadcrumb bar
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildBreadcrumbBar(),
+        const SizedBox(height: 8),
+        if (_currentFolder == _GalleryFolder.persons)
+          Expanded(
+            child: _buildPersonsListView(personFolders, query),
+          )
+        else
+          Expanded(
+            child: _buildFolderItemsView(
+              _itemsForCurrentFolder(
+                groupedByPerson: groupedByPerson,
+                propertyItems: propertyItems,
+                rentReceiptItems: rentReceiptItems,
+                workReceiptItems: workReceiptItems,
+                missingItems: missingItems,
+              ),
+              query: query,
+              showMissingChips: _currentFolder != _GalleryFolder.missing,
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<_MediaItem> _itemsForCurrentFolder({
+    required Map<String, List<_MediaItem>> groupedByPerson,
+    required List<_MediaItem> propertyItems,
+    required List<_MediaItem> rentReceiptItems,
+    required List<_MediaItem> workReceiptItems,
+    required List<_MediaItem> missingItems,
+  }) {
+    switch (_currentFolder) {
+      case _GalleryFolder.personDetail:
+        return groupedByPerson[_selectedPersonId ?? ''] ?? [];
+      case _GalleryFolder.properties:
+        return propertyItems;
+      case _GalleryFolder.rentReceipts:
+        return rentReceiptItems;
+      case _GalleryFolder.workReceipts:
+        return workReceiptItems;
+      case _GalleryFolder.missing:
+        return missingItems;
+      case _GalleryFolder.root:
+      case _GalleryFolder.persons:
+        return [];
+    }
+  }
+
+  Widget _buildBreadcrumbBar() {
+    String currentLabel;
+    switch (_currentFolder) {
+      case _GalleryFolder.persons:
+        currentLabel = 'Persons';
+        break;
+      case _GalleryFolder.personDetail:
+        currentLabel = _selectedPersonName;
+        break;
+      case _GalleryFolder.properties:
+        currentLabel = 'Properties';
+        break;
+      case _GalleryFolder.rentReceipts:
+        currentLabel = 'Rent Receipts';
+        break;
+      case _GalleryFolder.workReceipts:
+        currentLabel = 'Work Receipts';
+        break;
+      case _GalleryFolder.missing:
+        currentLabel = 'Missing (null)';
+        break;
+      case _GalleryFolder.root:
+        currentLabel = 'Folders';
+        break;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: _navigateBackFolder,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 13,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: 4),
+                  Text(
+                    'Back',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => _openFolder(_GalleryFolder.root),
+                    child: const Text(
+                      'Folders',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  if (_currentFolder == _GalleryFolder.personDetail) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => _openFolder(_GalleryFolder.persons),
+                      child: const Text(
+                        'Persons',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  Text(
+                    currentLabel,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryFolderCard({
+    required String title,
+    required String subtitle,
+    required String countLabel,
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: AppCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: color, size: 24),
+                ),
+                const Icon(
+                  Icons.folder_open_rounded,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                countLabel,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPersonsListView(
+    List<_PersonFolderSummary> personFolders,
+    String query,
+  ) {
+    final filtered = personFolders.where((pf) {
+      if (query.isEmpty) return true;
+      return pf.name.toLowerCase().contains(query) ||
+          pf.subtitle.toLowerCase().contains(query);
+    }).toList();
+
+    if (filtered.isEmpty) {
+      return const EmptyStateView(
+        icon: Icons.people_outline_rounded,
+        title: 'No person folders found',
+        subtitle: 'Add tenants to organize their profile photos & receipts.',
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      itemCount: filtered.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, idx) => _buildPersonFolderTile(filtered[idx]),
+    );
+  }
+
+  Widget _buildPersonFolderTile(_PersonFolderSummary pf) {
+    final rentCount = pf.items
+        .where((e) => e.category == _MediaCategory.rentReceipt)
+        .length;
+    final workCount = pf.items
+        .where((e) => e.category == _MediaCategory.workReceipt)
+        .length;
+
+    return InkWell(
+      onTap: () => _openFolder(
+        _GalleryFolder.personDetail,
+        personId: pf.tenantId,
+        personName: pf.name,
+      ),
+      borderRadius: BorderRadius.circular(16),
+      child: AppCard(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AppAvatar(
+                  name: pf.name,
+                  imageUrl: pf.avatarUrl,
+                  radius: 25,
+                ),
+                Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: const Icon(
+                      Icons.folder_rounded,
+                      size: 11,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pf.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    pf.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      _miniPill(
+                        '${pf.withMediaCount} Media',
+                        AppColors.success,
+                        AppColors.successBg,
+                      ),
+                      if (pf.missingCount > 0)
+                        _miniPill(
+                          '${pf.missingCount} null',
+                          AppColors.neutral,
+                          AppColors.neutralBg,
+                        ),
+                      _miniPill(
+                        '$rentCount Rent • $workCount Work',
+                        AppColors.info,
+                        AppColors.infoBg,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textMuted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniPill(String label, Color color, Color bgColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFolderItemsView(
+    List<_MediaItem> folderItems, {
+    required String query,
+    required bool showMissingChips,
+  }) {
+    final withMedia = folderItems.where((e) => e.hasMedia).length;
+    final missing = folderItems.length - withMedia;
+
+    final filtered = folderItems.where((item) {
+      final matchesSub =
+          !showMissingChips ||
+          _subFilter == 'All' ||
+          (_subFilter == 'WithMedia' && item.hasMedia) ||
+          (_subFilter == 'Missing' && !item.hasMedia);
+      final matchesQuery =
+          query.isEmpty ||
+          item.title.toLowerCase().contains(query) ||
+          item.subtitle.toLowerCase().contains(query) ||
+          item.categoryLabel.toLowerCase().contains(query);
+      return matchesSub && matchesQuery;
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showMissingChips) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                _filterChip(
+                  'All (${folderItems.length})',
+                  'All',
+                  currentValue: _subFilter,
+                  onSelect: (v) => setState(() => _subFilter = v),
+                ),
+                _filterChip(
+                  'With Media ($withMedia)',
+                  'WithMedia',
+                  currentValue: _subFilter,
+                  onSelect: (v) => setState(() => _subFilter = v),
+                ),
+                _filterChip(
+                  'Missing / null ($missing)',
+                  'Missing',
+                  currentValue: _subFilter,
+                  onSelect: (v) => setState(() => _subFilter = v),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Expanded(child: _buildItemsGrid(filtered)),
+      ],
+    );
+  }
+
+  Widget _buildItemsGrid(List<_MediaItem> items) {
+    if (items.isEmpty) {
+      return const EmptyStateView(
+        icon: Icons.photo_library_outlined,
+        title: 'No media files found',
+        subtitle: 'Tap "Add Media" above to upload photos or PDF receipts.',
+      );
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.78,
+      ),
+      itemCount: items.length,
+      itemBuilder: (_, index) => _buildMediaTile(items[index]),
     );
   }
 
@@ -899,10 +1757,15 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
     );
   }
 
-  Widget _filterChip(String label, String value) {
-    final selected = _selectedFilter == value;
+  Widget _filterChip(
+    String label,
+    String value, {
+    required String currentValue,
+    required ValueChanged<String> onSelect,
+  }) {
+    final selected = currentValue == value;
     return GestureDetector(
-      onTap: () => setState(() => _selectedFilter = value),
+      onTap: () => onSelect(value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         margin: const EdgeInsets.only(right: 8),
