@@ -16,7 +16,7 @@ class _MediaItem {
   final DocumentReference docRef;
   final String fieldName;
   final dynamic clearValue;
-  final String url;
+  final String? url;
   final String title;
   final String subtitle;
   final _MediaCategory category;
@@ -35,7 +35,8 @@ class _MediaItem {
     required this.allowPdf,
   });
 
-  bool get isPdf => url.toLowerCase().endsWith('.pdf');
+  bool get hasMedia => url != null;
+  bool get isPdf => hasMedia && url!.toLowerCase().contains('.pdf');
 
   String get categoryLabel {
     switch (category) {
@@ -221,12 +222,31 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
       if (mounted) {
         AppSnackBar.showSuccess(
           context,
-          '${item.categoryLabel} media removed successfully.',
+          '${item.categoryLabel} media set to null.',
         );
       }
     } catch (e) {
       if (mounted) {
         AppSnackBar.showError(context, 'Failed to remove media: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _setNullDirect(_MediaItem item) async {
+    setState(() => _isBusy = true);
+    try {
+      await item.docRef.update({item.fieldName: null});
+      if (mounted) {
+        AppSnackBar.showSuccess(
+          context,
+          '${item.categoryLabel} picture field set to null.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Failed to update media: $e');
       }
     } finally {
       if (mounted) setState(() => _isBusy = false);
@@ -286,7 +306,7 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                 separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (_, idx) {
                   final target = allTargets[idx];
-                  final hasExisting = target.url.isNotEmpty;
+                  final hasExisting = target.hasMedia;
                   return ListTile(
                     leading: CircleAvatar(
                       backgroundColor: AppColors.primaryLight,
@@ -385,73 +405,65 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: item.isPdf
-                    ? Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        color: AppColors.dangerBg,
-                        child: Column(
-                          children: [
-                            const Icon(
-                              Icons.picture_as_pdf_rounded,
-                              size: 48,
-                              color: AppColors.danger,
-                            ),
-                            const SizedBox(height: 8),
-                            SelectableText(
-                              item.url,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 340),
-                        child: Image.network(
-                          item.url,
-                          width: double.infinity,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                size: 48,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 340),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: item.hasMedia ? null : 180,
+                  child: AppNetworkImage(
+                    imageUrl: item.url,
+                    fit: BoxFit.contain,
+                    borderRadius: BorderRadius.circular(12),
+                    missingLabel: 'No Media (null)',
+                    errorLabel: 'Image unavailable (404)\nYou can set it to null or replace it.',
+                    onReplace: () {
+                      Navigator.pop(dialogCtx);
+                      _replaceMedia(item);
+                    },
+                    onSetNull: item.hasMedia
+                        ? () {
+                            Navigator.pop(dialogCtx);
+                            _setNullDirect(item);
+                          }
+                        : null,
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(dialogCtx);
-                        _deleteMedia(item);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                        side: const BorderSide(color: AppColors.danger),
+                  if (item.hasMedia) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(dialogCtx);
+                          _deleteMedia(item);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: const BorderSide(color: AppColors.danger),
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        label: const Text('Set null'),
                       ),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Delete'),
                     ),
-                  ),
-                  const SizedBox(width: 10),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
                         Navigator.pop(dialogCtx);
                         _replaceMedia(item);
                       },
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Edit / Replace'),
+                      icon: Icon(
+                        item.hasMedia
+                            ? Icons.edit_outlined
+                            : Icons.add_photo_alternate_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        item.hasMedia ? 'Edit / Replace' : 'Upload Picture',
+                      ),
                     ),
                   ),
                 ],
@@ -498,12 +510,12 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
 
                         for (final doc in housesSnap.data?.docs ?? []) {
                           final data = doc.data() as Map<String, dynamic>;
-                          final url = (data['imageUrl'] ?? '').toString();
+                          final url = normalizeMediaUrl(data['imageUrl']);
                           allTargets.add(
                             _MediaItem(
                               docRef: doc.reference,
                               fieldName: 'imageUrl',
-                              clearValue: '',
+                              clearValue: null,
                               url: url,
                               title: (data['houseName'] ?? 'Property')
                                   .toString()
@@ -522,12 +534,12 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                               .toString()
                               .trim();
                           tenantNames[doc.id] = name;
-                          final url = (data['imageUrl'] ?? '').toString();
+                          final url = normalizeMediaUrl(data['imageUrl']);
                           allTargets.add(
                             _MediaItem(
                               docRef: doc.reference,
                               fieldName: 'imageUrl',
-                              clearValue: '',
+                              clearValue: null,
                               url: url,
                               title: name,
                               subtitle:
@@ -544,8 +556,9 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                           final tenantId = doc.reference.parent.parent?.id;
                           final tenantName =
                               tenantNames[tenantId] ?? 'Rent Payment';
-                          final url = (data['paymentProofUrl'] ?? '')
-                              .toString();
+                          final url = normalizeMediaUrl(
+                            data['paymentProofUrl'],
+                          );
                           allTargets.add(
                             _MediaItem(
                               docRef: doc.reference,
@@ -564,7 +577,7 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
 
                         for (final doc in worksSnap.data?.docs ?? []) {
                           final data = doc.data() as Map<String, dynamic>;
-                          final url = (data['receiptUrl'] ?? '').toString();
+                          final url = normalizeMediaUrl(data['receiptUrl']);
                           allTargets.add(
                             _MediaItem(
                               docRef: doc.reference,
@@ -582,17 +595,17 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                           );
                         }
 
-                        final mediaItems = allTargets
-                            .where((e) => e.url.trim().isNotEmpty)
-                            .toList();
-
-                        final propertiesCount = mediaItems
+                        final withMediaCount = allTargets
+                            .where((e) => e.hasMedia)
+                            .length;
+                        final missingCount = allTargets.length - withMediaCount;
+                        final propertiesCount = allTargets
                             .where((e) => e.category == _MediaCategory.property)
                             .length;
-                        final peopleCount = mediaItems
+                        final peopleCount = allTargets
                             .where((e) => e.category == _MediaCategory.person)
                             .length;
-                        final receiptsCount = mediaItems
+                        final receiptsCount = allTargets
                             .where(
                               (e) =>
                                   e.category == _MediaCategory.rentReceipt ||
@@ -601,9 +614,13 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                             .length;
 
                         final q = _searchController.text.trim().toLowerCase();
-                        final filtered = mediaItems.where((item) {
+                        final filtered = allTargets.where((item) {
                           final matchesFilter =
                               _selectedFilter == 'All' ||
+                              (_selectedFilter == 'WithMedia' &&
+                                  item.hasMedia) ||
+                              (_selectedFilter == 'Missing' &&
+                                  !item.hasMedia) ||
                               (_selectedFilter == 'Properties' &&
                                   item.category == _MediaCategory.property) ||
                               (_selectedFilter == 'People' &&
@@ -709,14 +726,17 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                                           MainAxisAlignment.spaceAround,
                                       children: [
                                         _bannerStat(
-                                          'Total Files',
-                                          '${mediaItems.length}',
+                                          'All Records',
+                                          '${allTargets.length}',
                                         ),
                                         _bannerStat(
-                                          'Properties',
-                                          '$propertiesCount',
+                                          'With Media',
+                                          '$withMediaCount',
                                         ),
-                                        _bannerStat('People', '$peopleCount'),
+                                        _bannerStat(
+                                          'Missing (null)',
+                                          '$missingCount',
+                                        ),
                                         _bannerStat(
                                           'Receipts',
                                           '$receiptsCount',
@@ -773,8 +793,16 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                                   child: Row(
                                     children: [
                                       _filterChip(
-                                        'All (${mediaItems.length})',
+                                        'All (${allTargets.length})',
                                         'All',
+                                      ),
+                                      _filterChip(
+                                        'With Media ($withMediaCount)',
+                                        'WithMedia',
+                                      ),
+                                      _filterChip(
+                                        'Missing / null ($missingCount)',
+                                        'Missing',
                                       ),
                                       _filterChip(
                                         'Properties ($propertiesCount)',
@@ -915,28 +943,16 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(15),
                     ),
-                    child: item.isPdf
-                        ? Container(
-                            color: AppColors.dangerBg,
-                            child: const Center(
-                              child: Icon(
-                                Icons.picture_as_pdf_rounded,
-                                size: 42,
-                                color: AppColors.danger,
-                              ),
-                            ),
-                          )
-                        : Image.network(
-                            item.url,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: AppColors.primaryLight,
-                              child: const Icon(
-                                Icons.broken_image_outlined,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ),
+                    child: AppNetworkImage(
+                      imageUrl: item.url,
+                      fit: BoxFit.cover,
+                      missingLabel: 'No Media (null)',
+                      errorLabel: 'Broken / 404',
+                      onReplace: () => _replaceMedia(item),
+                      onSetNull: item.hasMedia
+                          ? () => _setNullDirect(item)
+                          : null,
+                    ),
                   ),
                   Positioned(
                     left: 8,
@@ -960,6 +976,29 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                       ),
                     ),
                   ),
+                  if (!item.hasMedia)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.textSecondary.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'null',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -996,27 +1035,30 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                       InkWell(
                         onTap: () => _replaceMedia(item),
                         borderRadius: BorderRadius.circular(8),
-                        child: const Padding(
-                          padding: EdgeInsets.all(4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
                           child: Icon(
-                            Icons.edit_outlined,
+                            item.hasMedia
+                                ? Icons.edit_outlined
+                                : Icons.add_photo_alternate_outlined,
                             size: 16,
                             color: AppColors.primary,
                           ),
                         ),
                       ),
-                      InkWell(
-                        onTap: () => _deleteMedia(item),
-                        borderRadius: BorderRadius.circular(8),
-                        child: const Padding(
-                          padding: EdgeInsets.all(4),
-                          child: Icon(
-                            Icons.delete_outline_rounded,
-                            size: 16,
-                            color: AppColors.danger,
+                      if (item.hasMedia)
+                        InkWell(
+                          onTap: () => _deleteMedia(item),
+                          borderRadius: BorderRadius.circular(8),
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: AppColors.danger,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ],

@@ -220,27 +220,12 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                 title: "TENANT",
                 child: Row(
                   children: [
-                    CircleAvatar(
+                    AppAvatar(
+                      name: widget.tenant.fullName,
+                      imageUrl: widget.tenant.imageUrl,
                       radius: 24,
                       backgroundColor: const Color(0xFFE8F5E9),
-                      backgroundImage:
-                          (widget.tenant.imageUrl != null &&
-                              widget.tenant.imageUrl!.isNotEmpty)
-                          ? NetworkImage(widget.tenant.imageUrl!)
-                          : null,
-                      child:
-                          (widget.tenant.imageUrl == null ||
-                              widget.tenant.imageUrl!.isEmpty)
-                          ? Text(
-                              widget.tenant.fullName.isNotEmpty
-                                  ? widget.tenant.fullName[0].toUpperCase()
-                                  : '?',
-                              style: const TextStyle(
-                                color: Color(0xFF1E7E44),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            )
-                          : null,
+                      foregroundColor: const Color(0xFF1E7E44),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -490,30 +475,14 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                                               fit: BoxFit.cover,
                                             ),
                                           )
-                                  else if (_existingProofUrl!
-                                      .toLowerCase()
-                                      .endsWith('.pdf'))
-                                    Container(
+                                  else
+                                    AppNetworkImage(
+                                      imageUrl: _existingProofUrl,
                                       width: 48,
                                       height: 48,
-                                      decoration: BoxDecoration(
-                                        color: Colors.red.shade50,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Icon(
-                                        Icons.picture_as_pdf,
-                                        color: Colors.red,
-                                      ),
-                                    )
-                                  else
-                                    ClipRRect(
+                                      fit: BoxFit.cover,
                                       borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        _existingProofUrl!,
-                                        width: 48,
-                                        height: 48,
-                                        fit: BoxFit.cover,
-                                      ),
+                                      errorLabel: '404',
                                     ),
                                   const SizedBox(width: 12),
                                   Expanded(

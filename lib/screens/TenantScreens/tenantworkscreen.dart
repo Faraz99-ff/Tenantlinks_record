@@ -598,25 +598,14 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text('Notes: ${item.notes}'),
                 ),
-              if (item.receiptUrl != null && item.receiptUrl!.isNotEmpty) ...[
+              if (normalizeMediaUrl(item.receiptUrl) != null) ...[
                 const SizedBox(height: 12),
-                if (item.receiptUrl!.toLowerCase().endsWith('.pdf'))
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.dangerBg,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: SelectableText(
-                      'PDF Receipt: ${item.receiptUrl!}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  )
-                else
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(item.receiptUrl!, fit: BoxFit.contain),
-                  ),
+                AppNetworkImage(
+                  imageUrl: item.receiptUrl,
+                  fit: BoxFit.contain,
+                  borderRadius: BorderRadius.circular(10),
+                  errorLabel: 'Receipt image not found (404)',
+                ),
               ],
             ],
           ),

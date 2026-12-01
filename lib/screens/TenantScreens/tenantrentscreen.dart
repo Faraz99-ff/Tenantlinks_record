@@ -84,29 +84,14 @@ class _RentScreenState extends State<RentScreen> {
               if (rent.transactionId != null && rent.transactionId!.isNotEmpty)
                 _detailRow('Transaction ID', rent.transactionId!),
               if (rent.notes.isNotEmpty) _detailRow('Notes', rent.notes),
-              if (rent.paymentProofUrl != null &&
-                  rent.paymentProofUrl!.isNotEmpty) ...[
+              if (normalizeMediaUrl(rent.paymentProofUrl) != null) ...[
                 const SizedBox(height: 12),
-                if (rent.paymentProofUrl!.toLowerCase().endsWith('.pdf'))
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.dangerBg,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: SelectableText(
-                      'PDF Receipt: ${rent.paymentProofUrl!}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  )
-                else
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      rent.paymentProofUrl!,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
+                AppNetworkImage(
+                  imageUrl: rent.paymentProofUrl,
+                  fit: BoxFit.contain,
+                  borderRadius: BorderRadius.circular(10),
+                  errorLabel: 'Receipt image not found (404)',
+                ),
               ],
             ],
           ),

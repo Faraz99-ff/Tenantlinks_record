@@ -96,7 +96,24 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Network avatar with crisp initials fallback.
+/// Normalizes an optional media URL stored in Firestore.
+/// Returns `null` for null, empty, `"null"`, or invalid URLs, and upgrades
+/// `http://res.cloudinary.com` URLs to `https://`.
+String? normalizeMediaUrl(dynamic raw) {
+  if (raw == null) return null;
+  final trimmed = raw.toString().trim();
+  if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || !uri.hasScheme) return null;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return null;
+  if (scheme == 'http' && uri.host.toLowerCase() == 'res.cloudinary.com') {
+    return uri.replace(scheme: 'https').toString();
+  }
+  return trimmed;
+}
+
+/// Network avatar with crisp initials fallback and graceful error handling.
 class AppAvatar extends StatelessWidget {
   final String name;
   final String? imageUrl;
@@ -113,25 +130,212 @@ class AppAvatar extends StatelessWidget {
     this.foregroundColor,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
+  Widget _buildInitials() {
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
-
     return CircleAvatar(
       radius: radius,
       backgroundColor: backgroundColor ?? AppColors.primaryLight,
-      backgroundImage: hasImage ? NetworkImage(imageUrl!) : null,
-      child: hasImage
-          ? null
-          : Text(
-              initial,
-              style: TextStyle(
-                color: foregroundColor ?? AppColors.primary,
-                fontWeight: FontWeight.w700,
-                fontSize: radius * 0.72,
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: foregroundColor ?? AppColors.primary,
+          fontWeight: FontWeight.w700,
+          fontSize: radius * 0.72,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cleanUrl = normalizeMediaUrl(imageUrl);
+    if (cleanUrl == null) {
+      return _buildInitials();
+    }
+
+    final size = radius * 2;
+    return ClipOval(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Image.network(
+          cleanUrl,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return _buildInitials();
+          },
+          errorBuilder: (_, __, ___) => _buildInitials(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Resilient network image widget with loading indicator, PDF handling, and 404 fallback.
+class AppNetworkImage extends StatelessWidget {
+  final String? imageUrl;
+  final BoxFit fit;
+  final double? width;
+  final double? height;
+  final BorderRadius? borderRadius;
+  final String missingLabel;
+  final String errorLabel;
+  final VoidCallback? onSetNull;
+  final VoidCallback? onReplace;
+
+  const AppNetworkImage({
+    super.key,
+    required this.imageUrl,
+    this.fit = BoxFit.cover,
+    this.width,
+    this.height,
+    this.borderRadius,
+    this.missingLabel = 'No Media (null)',
+    this.errorLabel = 'Picture unavailable (404)',
+    this.onSetNull,
+    this.onReplace,
+  });
+
+  Widget _wrap({required Widget child}) {
+    if (borderRadius != null) {
+      return ClipRRect(borderRadius: borderRadius!, child: child);
+    }
+    return child;
+  }
+
+  Widget _buildFallback({
+    required IconData icon,
+    required String label,
+    required Color tint,
+    required Color bgColor,
+    bool showClearAction = false,
+  }) {
+    return Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: borderRadius ?? BorderRadius.circular(10),
+        border: Border.all(color: tint.withValues(alpha: 0.28)),
+      ),
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: tint, size: 28),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: tint,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
+              if (showClearAction && (onSetNull != null || onReplace != null)) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (onReplace != null)
+                      OutlinedButton.icon(
+                        onPressed: onReplace,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.primary),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.upload_rounded, size: 14),
+                        label: const Text('Upload', style: TextStyle(fontSize: 11)),
+                      ),
+                    if (onSetNull != null)
+                      OutlinedButton.icon(
+                        onPressed: onSetNull,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: const BorderSide(color: AppColors.danger),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.block_rounded, size: 14),
+                        label: const Text('Set null', style: TextStyle(fontSize: 11)),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cleanUrl = normalizeMediaUrl(imageUrl);
+    if (cleanUrl == null) {
+      return _buildFallback(
+        icon: Icons.hide_image_outlined,
+        label: missingLabel,
+        tint: AppColors.textSecondary,
+        bgColor: AppColors.neutralBg,
+        showClearAction: onReplace != null,
+      );
+    }
+
+    if (cleanUrl.toLowerCase().contains('.pdf')) {
+      return _buildFallback(
+        icon: Icons.picture_as_pdf_rounded,
+        label: 'PDF Document\n$cleanUrl',
+        tint: AppColors.danger,
+        bgColor: AppColors.dangerBg,
+        showClearAction: true,
+      );
+    }
+
+    return _wrap(
+      child: Image.network(
+        cleanUrl,
+        width: width,
+        height: height,
+        fit: fit,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            width: width,
+            height: height,
+            color: AppColors.neutralBg,
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
+          );
+        },
+        errorBuilder: (_, __, ___) => _buildFallback(
+          icon: Icons.broken_image_outlined,
+          label: errorLabel,
+          tint: AppColors.warning,
+          bgColor: AppColors.warningBg,
+          showClearAction: true,
+        ),
+      ),
     );
   }
 }

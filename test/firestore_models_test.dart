@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tenant_link/models/AddMaintenancescreen/AddMaintenancescreen.dart';
 import 'package:tenant_link/models/addrentmodel/addrentmodel.dart';
 import 'package:tenant_link/models/app_notification.dart';
+import 'package:tenant_link/models/house_model.dart';
 import 'package:tenant_link/models/tenantdetails.dart';
+import 'package:tenant_link/widgets/app_ui.dart';
 
 void main() {
   group('Firestore schema model compatibility', () {
@@ -105,6 +107,37 @@ void main() {
       expect(n.amount, 7000.0);
       expect(n.isRead, false);
       expect(n.toJson()['type'], 'rent');
+    });
+
+    test('HouseModel safely defaults null imageUrl and localImage to empty string', () {
+      final house = HouseModel.fromJson({
+        'id': 'h1',
+        'houseName': 'Faraz Property',
+        'location': 'Lahore',
+        'portionType': 'Upper & Lower',
+        'imageUrl': null,
+        'createdAt': '2026-12-01T11:00:00.000',
+        'localImage': null,
+      });
+      expect(house.imageUrl, '');
+      expect(house.localImage, '');
+    });
+
+    test('normalizeMediaUrl converts missing, empty, or "null" values to null', () {
+      expect(normalizeMediaUrl(null), isNull);
+      expect(normalizeMediaUrl(''), isNull);
+      expect(normalizeMediaUrl('   '), isNull);
+      expect(normalizeMediaUrl('null'), isNull);
+      expect(normalizeMediaUrl('NULL'), isNull);
+      expect(normalizeMediaUrl('not-a-url'), isNull);
+      expect(
+        normalizeMediaUrl('http://res.cloudinary.com/dy98aous8/image/upload/test.jpg'),
+        'https://res.cloudinary.com/dy98aous8/image/upload/test.jpg',
+      );
+      expect(
+        normalizeMediaUrl(' https://res.cloudinary.com/dy98aous8/image/upload/test.jpg '),
+        'https://res.cloudinary.com/dy98aous8/image/upload/test.jpg',
+      );
     });
   });
 }

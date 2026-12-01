@@ -6,8 +6,10 @@ class HouseModel {
   String houseName;
   String location;
   String portionType;
+  @JsonKey(defaultValue: '')
   String imageUrl;
   DateTime createdAt;
+  @JsonKey(defaultValue: '')
   String localImage;
 
   HouseModel({

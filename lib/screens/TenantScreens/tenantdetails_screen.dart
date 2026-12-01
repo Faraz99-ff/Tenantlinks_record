@@ -63,7 +63,7 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
   }
 
   Future<void> _updateProfilePhoto() async {
-    final hasPhoto = _currentImageUrl != null && _currentImageUrl!.isNotEmpty;
+    final hasPhoto = normalizeMediaUrl(_currentImageUrl) != null;
     if (!hasPhoto) {
       await _pickAndUploadPhoto();
       return;
@@ -99,9 +99,9 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
               ),
               onTap: () async {
                 Navigator.pop(sheetCtx);
-                await _executeFirebaseUpdate({'imageUrl': ''}, () {
-                  _currentImageUrl = '';
-                  widget.tenant.imageUrl = '';
+                await _executeFirebaseUpdate({'imageUrl': null}, () {
+                  _currentImageUrl = null;
+                  widget.tenant.imageUrl = null;
                 });
               },
             ),

@@ -11,9 +11,9 @@ HouseModel _$HouseModelFromJson(Map<String, dynamic> json) => HouseModel(
   houseName: json['houseName'] as String,
   location: json['location'] as String,
   portionType: json['portionType'] as String,
-  imageUrl: json['imageUrl'] as String,
+  imageUrl: json['imageUrl'] as String? ?? '',
   createdAt: DateTime.parse(json['createdAt'] as String),
-  localImage: json['localImage'] as String,
+  localImage: json['localImage'] as String? ?? '',
 );
 
 Map<String, dynamic> _$HouseModelToJson(HouseModel instance) =>
