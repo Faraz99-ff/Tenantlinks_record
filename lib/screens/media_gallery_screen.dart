@@ -86,7 +86,9 @@ class _MediaItem {
 }
 
 class MediaGalleryScreen extends StatefulWidget {
-  const MediaGalleryScreen({super.key});
+  final VoidCallback? onBackToHome;
+
+  const MediaGalleryScreen({super.key, this.onBackToHome});
 
   @override
   State<MediaGalleryScreen> createState() => _MediaGalleryScreenState();
@@ -549,13 +551,57 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
     });
   }
 
+  void _handleTopBack() {
+    if (_flatGridView) {
+      setState(() => _flatGridView = false);
+      return;
+    }
+    if (_currentFolder != _GalleryFolder.root) {
+      _navigateBackFolder();
+      return;
+    }
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+      return;
+    }
+    widget.onBackToHome?.call();
+  }
+
+  String _headerTitle() {
+    if (_flatGridView) return 'All Media Files';
+    switch (_currentFolder) {
+      case _GalleryFolder.root:
+        return 'Media Gallery';
+      case _GalleryFolder.persons:
+        return 'Persons Folders';
+      case _GalleryFolder.personDetail:
+        return _selectedPersonName.isNotEmpty
+            ? _selectedPersonName
+            : 'Person Folder';
+      case _GalleryFolder.properties:
+        return 'Properties Folder';
+      case _GalleryFolder.rentReceipts:
+        return 'Rent Receipts';
+      case _GalleryFolder.workReceipts:
+        return 'Work Receipts';
+      case _GalleryFolder.missing:
+        return 'Missing (null)';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final canPopRoute = _flatGridView || _currentFolder == _GalleryFolder.root;
+    final canPopRoute =
+        !_flatGridView && _currentFolder == _GalleryFolder.root;
+    final showTopBack =
+        _flatGridView ||
+        _currentFolder != _GalleryFolder.root ||
+        Navigator.canPop(context) ||
+        widget.onBackToHome != null;
     return PopScope(
       canPop: canPopRoute,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _navigateBackFolder();
+        if (!didPop) _handleTopBack();
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
@@ -781,25 +827,59 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Expanded(
+                                        if (showTopBack) ...[
+                                          Tooltip(
+                                            message: 'Back',
+                                            child: InkWell(
+                                              onTap: _handleTopBack,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              child: Container(
+                                                padding: const EdgeInsets.all(
+                                                  10,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.surface,
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  border: Border.all(
+                                                    color: AppColors.border,
+                                                  ),
+                                                ),
+                                                child: const Icon(
+                                                  Icons
+                                                      .arrow_back_ios_new_rounded,
+                                                  size: 18,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                        ],
+                                        Expanded(
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                'Media Gallery',
-                                                style: TextStyle(
-                                                  fontSize: 24,
+                                                _headerTitle(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 22,
                                                   fontWeight: FontWeight.w800,
                                                   color: AppColors.textPrimary,
                                                   letterSpacing: -0.4,
                                                 ),
                                               ),
-                                              SizedBox(height: 2),
-                                              Text(
+                                              const SizedBox(height: 2),
+                                              const Text(
                                                 'Folders for Persons, Properties & Receipts',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                  fontSize: 12.5,
+                                                  fontSize: 12,
                                                   color: AppColors.textMuted,
                                                 ),
                                               ),

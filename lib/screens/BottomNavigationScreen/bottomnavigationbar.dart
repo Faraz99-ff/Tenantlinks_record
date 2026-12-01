@@ -17,13 +17,21 @@ class Bottomnavigationscreen extends StatefulWidget {
 class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
   int currentIndex = 0;
 
-  final List<Widget> pages = const [
-    DashboardScreen(),
-    PropertiesScreen(),
-    TenantsScreen(),
-    ReportsScreen(),
-    MediaGalleryScreen(),
-  ];
+  late final List<Widget> pages;
+
+  @override
+  void initState() {
+    super.initState();
+    pages = [
+      const DashboardScreen(),
+      const PropertiesScreen(),
+      const TenantsScreen(),
+      const ReportsScreen(),
+      MediaGalleryScreen(
+        onBackToHome: () => setState(() => currentIndex = 0),
+      ),
+    ];
+  }
 
   final List<IconData> icons = const [
     Icons.grid_view_rounded,
