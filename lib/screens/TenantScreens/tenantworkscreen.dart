@@ -76,17 +76,18 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final workEntries = snapshot.data!.docs
-              .map(
-                (doc) => (
-                  docId: doc.id,
-                  work: WorkMaintenanceModel.fromJson(
-                    doc.data() as Map<String, dynamic>,
-                  ),
-                ),
-              )
-              .toList()
-            ..sort((a, b) => b.work.date.compareTo(a.work.date));
+          final workEntries =
+              snapshot.data!.docs
+                  .map(
+                    (doc) => (
+                      docId: doc.id,
+                      work: WorkMaintenanceModel.fromJson(
+                        doc.data() as Map<String, dynamic>,
+                      ),
+                    ),
+                  )
+                  .toList()
+                ..sort((a, b) => b.work.date.compareTo(a.work.date));
 
           final allWorks = workEntries.map((e) => e.work).toList();
 
@@ -696,7 +697,10 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
       }
     } catch (e) {
       if (mounted) {
-        AppSnackBar.showError(context, 'Failed to delete maintenance entry: $e');
+        AppSnackBar.showError(
+          context,
+          'Failed to delete maintenance entry: $e',
+        );
       }
     }
   }
