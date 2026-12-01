@@ -9,7 +9,9 @@ import '../../models/AddMaintenancescreen/AddMaintenancescreen.dart';
 import '../../models/tenantdetails.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/firestore_helper.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_ui.dart';
 
 class AddMaintenanceScreen extends StatefulWidget {
   const AddMaintenanceScreen({super.key, required this.tenant});
@@ -169,21 +171,26 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       // Step 2: Push into the resolved subcollection path
       await docRef.set(maintenanceRecord.toJson());
 
+      await NotificationService.logMaintenanceAdded(
+        tenantId: tenantId,
+        tenantName: widget.tenant.fullName,
+        houseId: houseId,
+        workTitle: maintenanceRecord.workTitle,
+        amount: maintenanceRecord.amount,
+        paidBy: maintenanceRecord.paidBy,
+      );
+
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Maintenance entry uploaded successfully!'),
-          backgroundColor: Color(0xFF1E7E4E),
-        ),
+      AppSnackBar.showSuccess(
+        context,
+        'Maintenance entry added successfully.',
       );
 
       // Safely pop view panel backward on completion success
       Navigator.pop(context);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $error'), backgroundColor: Colors.red),
-        );
+        AppSnackBar.showError(context, 'Failed to save entry: $error');
       }
     } finally {
       if (mounted) {

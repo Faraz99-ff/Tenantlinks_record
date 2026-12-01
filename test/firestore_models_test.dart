@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tenant_link/models/AddMaintenancescreen/AddMaintenancescreen.dart';
 import 'package:tenant_link/models/addrentmodel/addrentmodel.dart';
+import 'package:tenant_link/models/app_notification.dart';
 import 'package:tenant_link/models/tenantdetails.dart';
 
 void main() {
@@ -84,6 +85,26 @@ void main() {
       });
       expect(work.receiptUrl, contains('receipt.jpg'));
       expect(work.toJson()['receiptUrl'], contains('receipt.jpg'));
+    });
+
+    test('AppNotificationModel serializes and parses rent notifications', () {
+      final n = AppNotificationModel.fromJson({
+        'id': 'notif1',
+        'title': 'Rent Payment Recorded',
+        'message': 'Rs. 7,000 received from Asad Jamal for October 2026.',
+        'type': 'rent',
+        'tenantId': 't1',
+        'tenantName': 'Asad Jamal',
+        'houseId': 'h1',
+        'amount': 7000,
+        'month': 'October 2026',
+        'isRead': false,
+        'createdAt': '2026-12-01T11:00:00.000',
+      });
+      expect(n.title, 'Rent Payment Recorded');
+      expect(n.amount, 7000.0);
+      expect(n.isRead, false);
+      expect(n.toJson()['type'], 'rent');
     });
   });
 }

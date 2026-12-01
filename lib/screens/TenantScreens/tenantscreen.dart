@@ -78,16 +78,15 @@ class _TenantsScreenState extends State<TenantsScreen> {
             .doc(person.id)
             .delete();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('${person.fullName} deleted')),
+          AppSnackBar.showSuccess(
+            context,
+            '${person.fullName} has been removed.',
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Delete failed: $e')),
-        );
+        AppSnackBar.showError(context, 'Failed to delete resident: $e');
       }
     }
   }

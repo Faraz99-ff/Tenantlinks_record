@@ -5,10 +5,12 @@ import 'package:intl/intl.dart';
 
 import '../models/addrentmodel/addrentmodel.dart';
 import '../models/tenantdetails.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_ui.dart';
 import 'TenantScreens/tenantdetails_screen.dart';
 import 'TenantScreens/tenantscreen.dart';
+import 'notifications_screen.dart';
 import 'property_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -731,13 +733,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.notifications_none_rounded,
-                  size: 24,
-                  color: AppColors.textPrimary,
-                ),
-                onPressed: () {},
+              StreamBuilder<int>(
+                stream: NotificationService.unreadCountStream(),
+                builder: (context, notifSnap) {
+                  final unread = notifSnap.data ?? 0;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      IconButton(
+                        tooltip: 'Notifications',
+                        icon: const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 24,
+                          color: AppColors.textPrimary,
+                        ),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationsScreen(),
+                          ),
+                        ),
+                      ),
+                      if (unread > 0)
+                        Positioned(
+                          right: 6,
+                          top: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.danger,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.5,
+                              ),
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 17,
+                              minHeight: 17,
+                            ),
+                            child: Text(
+                              unread > 99 ? '99+' : '$unread',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
               IconButton(
                 icon: const Icon(
@@ -775,6 +826,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onPressed: () async {
               Navigator.pop(ctx);
               await FirebaseAuth.instance.signOut();
+              if (context.mounted) {
+                AppSnackBar.showInfo(
+                  context,
+                  'You have been logged out successfully.',
+                );
+              }
             },
             child: const Text('Logout'),
           ),

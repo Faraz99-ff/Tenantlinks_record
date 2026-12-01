@@ -243,3 +243,71 @@ class EmptyStateView extends StatelessWidget {
     );
   }
 }
+
+/// Consistent English floating SnackBar helper across the entire app.
+class AppSnackBar {
+  static void showSuccess(BuildContext context, String message) {
+    _show(
+      context,
+      message: message,
+      icon: Icons.check_circle_rounded,
+      backgroundColor: AppColors.primaryDark,
+    );
+  }
+
+  static void showError(BuildContext context, String message) {
+    _show(
+      context,
+      message: message,
+      icon: Icons.error_outline_rounded,
+      backgroundColor: AppColors.danger,
+    );
+  }
+
+  static void showInfo(BuildContext context, String message) {
+    _show(
+      context,
+      message: message,
+      icon: Icons.info_outline_rounded,
+      backgroundColor: AppColors.textPrimary,
+    );
+  }
+
+  static void _show(
+    BuildContext context, {
+    required String message,
+    required IconData icon,
+    required Color backgroundColor,
+  }) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: backgroundColor,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          content: Row(
+            children: [
+              Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+  }
+}

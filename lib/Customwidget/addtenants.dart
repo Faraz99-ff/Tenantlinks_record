@@ -7,7 +7,9 @@ import 'package:intl/intl.dart';
 import '../models/house_model.dart';
 import '../models/tenantdetails.dart';
 import '../services/cloudinary_service.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_ui.dart';
 
 class Addtenant extends StatefulWidget {
   const Addtenant({super.key, required this.house});
@@ -340,8 +342,9 @@ class _AddtenantState extends State<Addtenant> {
     if (selectedProperty == null ||
         selectedPortion == null ||
         fullnamecontroller.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all required fields")),
+      AppSnackBar.showError(
+        context,
+        'Please fill in all required tenant fields.',
       );
       return;
     }
@@ -389,16 +392,23 @@ class _AddtenantState extends State<Addtenant> {
           .doc(id)
           .set(data.toJson());
 
+      await NotificationService.logTenantAdded(
+        tenantId: id,
+        tenantName: data.fullName,
+        houseId: widget.house.id ?? '',
+        propertyName: selectedProperty ?? widget.house.houseName,
+        portion: selectedPortion ?? '',
+      );
+
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Tenant Added Successfully!")),
+      AppSnackBar.showSuccess(
+        context,
+        '${data.fullName} has been added successfully.',
       );
       Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Error: ${e.toString()}")));
+        AppSnackBar.showError(context, 'Failed to add tenant: $e');
       }
     } finally {
       if (mounted) {

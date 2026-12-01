@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/house_model.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_ui.dart';
 
 
 class AddHouseDialog extends StatefulWidget {
@@ -69,6 +70,10 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
 
   /// SAVE DATA IN FIREBASE
   Future<void> saveHouse() async {
+    if (houseController.text.trim().isEmpty) {
+      AppSnackBar.showError(context, 'Please enter a property name.');
+      return;
+    }
     try {
       setState(() {
         isLoading = true;
@@ -82,8 +87,8 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
       final docid = FirebaseFirestore.instance.collection("houses").doc().id;
       final data = HouseModel(
         id: docid,
-        houseName: houseController.text,
-        location: locationController.text,
+        houseName: houseController.text.trim(),
+        location: locationController.text.trim(),
         portionType: selectedPortion,
         imageUrl: imageUrl ?? "",
         createdAt: DateTime.now(),
@@ -97,13 +102,12 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
       if (!mounted) return;
       Navigator.pop(context);
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("House Added Successfully")));
+      AppSnackBar.showSuccess(context, 'Property added successfully.');
     } on FirebaseException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message ?? "something went wrong")),
+        AppSnackBar.showError(
+          context,
+          e.message ?? 'Unable to add property. Please try again.',
         );
       }
       debugPrint("Firestore Error: $e");

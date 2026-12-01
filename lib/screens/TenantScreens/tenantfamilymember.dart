@@ -239,8 +239,8 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
                   color: AppColors.danger,
                   size: 20,
                 ),
-                onPressed: () {
-                  FirebaseFirestore.instance
+                onPressed: () async {
+                  await FirebaseFirestore.instance
                       .collection('houses')
                       .doc(houseId)
                       .collection('tenant')
@@ -248,6 +248,9 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
                       .collection('familymember')
                       .doc(memberId)
                       .delete();
+                  if (context.mounted) {
+                    AppSnackBar.showInfo(context, 'Family member removed.');
+                  }
                 },
               ),
             ],
@@ -290,7 +293,13 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
           ),
           ElevatedButton(
             onPressed: () async {
-              if (nameController.text.trim().isEmpty) return;
+              if (nameController.text.trim().isEmpty) {
+                AppSnackBar.showError(
+                  dialogContext,
+                  'Please enter the family member name.',
+                );
+                return;
+              }
               try {
                 final docRef = FirebaseFirestore.instance
                     .collection('houses')
@@ -312,8 +321,20 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
                 relationController.clear();
                 ageController.clear();
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (context.mounted) {
+                  AppSnackBar.showSuccess(
+                    context,
+                    'Family member added successfully.',
+                  );
+                }
               } catch (e) {
                 if (kDebugMode) print('Error: $e');
+                if (context.mounted) {
+                  AppSnackBar.showError(
+                    context,
+                    'Failed to add family member.',
+                  );
+                }
               }
             },
             child: const Text('Add Member'),

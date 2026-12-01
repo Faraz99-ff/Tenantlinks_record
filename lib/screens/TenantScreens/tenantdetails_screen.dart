@@ -79,6 +79,11 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
           _currentImageUrl = url;
           widget.tenant.imageUrl = url;
         });
+      } else if (mounted) {
+        AppSnackBar.showError(
+          context,
+          'Could not upload profile photo. Please try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _isUploadingPhoto = false);
@@ -158,15 +163,16 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
       await tenantRef.update(data);
       setState(localStateUpdate);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Records updated successfully!'),
-            backgroundColor: AppColors.primary,
-          ),
+        AppSnackBar.showSuccess(
+          context,
+          'Tenant records updated successfully.',
         );
       }
     } catch (e) {
       debugPrint('Firebase update logic failed execution error: $e');
+      if (mounted) {
+        AppSnackBar.showError(context, 'Failed to update tenant records.');
+      }
     }
   }
 
@@ -587,7 +593,10 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
                             child: _buildHeaderAction(
                               Icons.call_outlined,
                               'Call',
-                              onTap: () {},
+                              onTap: () => AppSnackBar.showInfo(
+                                context,
+                                'Phone: ${_currentPhone.isEmpty ? 'Not provided' : _currentPhone}',
+                              ),
                             ),
                           ),
                           _verticalDivider(),
@@ -595,7 +604,10 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
                             child: _buildHeaderAction(
                               Icons.chat_bubble_outline_rounded,
                               'Message',
-                              onTap: () {},
+                              onTap: () => AppSnackBar.showInfo(
+                                context,
+                                'Message $_currentName at ${_currentPhone.isEmpty ? 'No phone on file' : _currentPhone}.',
+                              ),
                             ),
                           ),
                           _verticalDivider(),

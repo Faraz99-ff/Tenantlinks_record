@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../Customwidget/Customappbar,scaffold.dart';
+import '../../../widgets/app_ui.dart';
 
 class LoginForgotPasswordScreen extends StatefulWidget {
   const LoginForgotPasswordScreen({super.key});
@@ -55,10 +57,31 @@ class _LoginForgotPasswordScreenState extends State<LoginForgotPasswordScreen> {
           const SizedBox(height: 24),
           PrimaryButton(
             text: 'Send Reset Link',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Reset link mock sent!')),
-              );
+            onPressed: () async {
+              final email = _emailController.text.trim();
+              if (email.isEmpty) {
+                AppSnackBar.showError(
+                  context,
+                  'Please enter your email address.',
+                );
+                return;
+              }
+              try {
+                await FirebaseAuth.instance.sendPasswordResetEmail(
+                  email: email,
+                );
+                if (!context.mounted) return;
+                AppSnackBar.showSuccess(
+                  context,
+                  'Password reset email sent to $email.',
+                );
+              } on FirebaseAuthException catch (e) {
+                if (!context.mounted) return;
+                AppSnackBar.showError(
+                  context,
+                  e.message ?? 'Could not send password reset email.',
+                );
+              }
             },
           ),
           const Spacer(),

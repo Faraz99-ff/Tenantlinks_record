@@ -10,7 +10,9 @@ import '../../models/addrentmodel/addrentmodel.dart';
 import '../../models/tenantdetails.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/firestore_helper.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_ui.dart';
 
 class AddRentPaymentScreen extends StatefulWidget {
   const AddRentPaymentScreen({super.key, required this.tenant});
@@ -587,8 +589,9 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
       final houseId = await resolveTenantHouseId(widget.tenant);
       if (houseId == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("House not found for this tenant")),
+          AppSnackBar.showError(
+            context,
+            'Unable to locate the property for this tenant.',
           );
         }
         return;
@@ -651,17 +654,26 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
       widget.tenant.status = _rentStatus;
       widget.tenant.rentreceivedmonth = _dateController.text.trim();
 
+      await NotificationService.logRentAdded(
+        tenantId: widget.tenant.id ?? '',
+        tenantName: widget.tenant.fullName,
+        houseId: houseId,
+        month: data.month,
+        amountPaid: data.amountPaid,
+        method: data.method,
+        status: _rentStatus,
+      );
+
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Rent payment added successfully!")),
+        AppSnackBar.showSuccess(
+          context,
+          'Rent payment of Rs. ${data.amountPaid.toInt()} recorded for ${data.month}.',
         );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+        AppSnackBar.showError(context, 'Failed to save rent payment: $e');
       }
     } finally {
       if (mounted) {
