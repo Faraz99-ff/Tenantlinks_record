@@ -1,0 +1,782 @@
+import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+
+import '../../models/addrentmodel/addrentmodel.dart';
+import '../../models/tenantdetails.dart';
+import '../../services/cloudinary_service.dart';
+import '../../services/firestore_helper.dart';
+import '../../theme/app_theme.dart';
+
+class AddRentPaymentScreen extends StatefulWidget {
+  const AddRentPaymentScreen({super.key, required this.tenant});
+  final PropertyFormModel tenant;
+
+  @override
+  State<AddRentPaymentScreen> createState() => _AddRentPaymentScreenState();
+}
+
+class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  // Controllers
+  final TextEditingController _paidAmountController = TextEditingController();
+  final TextEditingController _dateController = TextEditingController();
+  final TextEditingController _notesController = TextEditingController();
+  final TextEditingController _monthController = TextEditingController();
+  final TextEditingController _maintenanceDeductionController =
+      TextEditingController(text: '0');
+  final TextEditingController _deductionReasonController =
+      TextEditingController();
+  final TextEditingController _advanceDeductionController =
+      TextEditingController(text: '0');
+  final TextEditingController _additionalAdvanceController =
+      TextEditingController(text: '0');
+  final TextEditingController _transactionIdController =
+      TextEditingController();
+
+  String _paymentMethod = "Cash";
+  String _rentStatus = "Paid";
+  late double _rentAmount;
+  String? _proofFileName;
+  Uint8List? _proofBytes;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _rentAmount = widget.tenant.monthlyAmount;
+    _paidAmountController.text = _rentAmount.toStringAsFixed(0);
+    _dateController.text = DateFormat('dd MMM yyyy').format(DateTime.now());
+    _monthController.text = DateFormat('MMMM yyyy').format(DateTime.now());
+  }
+
+  @override
+  void dispose() {
+    _paidAmountController.dispose();
+    _dateController.dispose();
+    _notesController.dispose();
+    _monthController.dispose();
+    _maintenanceDeductionController.dispose();
+    _deductionReasonController.dispose();
+    _advanceDeductionController.dispose();
+    _additionalAdvanceController.dispose();
+    _transactionIdController.dispose();
+    super.dispose();
+  }
+
+  double get _maintenanceDeduction =>
+      double.tryParse(_maintenanceDeductionController.text.trim()) ?? 0.0;
+  double get _advanceDeduction =>
+      double.tryParse(_advanceDeductionController.text.trim()) ?? 0.0;
+  double get _additionalAdvance =>
+      double.tryParse(_additionalAdvanceController.text.trim()) ?? 0.0;
+
+  double get _computedRemainingAdvance {
+    final val =
+        widget.tenant.advanceAmount - _advanceDeduction + _additionalAdvance;
+    return val < 0 ? 0.0 : val;
+  }
+
+  Future<void> _pickPaymentProof() async {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: Color(0xFF1E7E44),
+              ),
+              title: const Text('Choose Photo (Gallery)'),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final picked = await ImagePicker().pickImage(
+                  source: ImageSource.gallery,
+                  imageQuality: 75,
+                );
+                if (picked != null) {
+                  final bytes = await picked.readAsBytes();
+                  if (mounted) {
+                    setState(() {
+                      _proofFileName = picked.name;
+                      _proofBytes = bytes;
+                    });
+                  }
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.picture_as_pdf_outlined,
+                color: Color(0xFF1E7E44),
+              ),
+              title: const Text('Choose Receipt / PDF File'),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final result = await FilePicker.platform.pickFiles(
+                  type: FileType.custom,
+                  allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+                  withData: true,
+                );
+                if (result != null) {
+                  final file = result.files.single;
+                  Uint8List? bytes = file.bytes;
+                  if (bytes == null && !kIsWeb && file.path != null) {
+                    bytes = await File(file.path!).readAsBytes();
+                  }
+                  if (mounted && bytes != null) {
+                    setState(() {
+                      _proofFileName = file.name;
+                      _proofBytes = bytes;
+                    });
+                  }
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          "Add Rent Payment",
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              // TENANT CARD - Fixed with widget properties
+              _buildSectionCard(
+                title: "TENANT",
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: const Color(0xFFE8F5E9),
+                      backgroundImage:
+                          (widget.tenant.imageUrl != null &&
+                              widget.tenant.imageUrl!.isNotEmpty)
+                          ? NetworkImage(widget.tenant.imageUrl!)
+                          : null,
+                      child:
+                          (widget.tenant.imageUrl == null ||
+                              widget.tenant.imageUrl!.isEmpty)
+                          ? Text(
+                              widget.tenant.fullName.isNotEmpty
+                                  ? widget.tenant.fullName[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: Color(0xFF1E7E44),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Fixed: Correctly displaying the full name
+                          Text(
+                            widget.tenant.fullName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          // Fixed: Correctly displaying portion and house
+                          Text(
+                            "${widget.tenant.selectedPortion} — ${widget.tenant.selectedProperty}",
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        // Logic to change tenant if needed
+                      },
+                      style: TextButton.styleFrom(
+                        backgroundColor: const Color(0xFFE8EAF6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: const Text(
+                        "Change",
+                        style: TextStyle(color: Color(0xFF3F51B5)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // PAYMENT DETAILS CARD
+              _buildSectionCard(
+                title: "PAYMENT DETAILS",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildLabel("Month"),
+                    _buildTextField(
+                      hint: "Month",
+                      controller: _monthController,
+                      readOnly: true,
+                      suffixIcon: Icon(Icons.calendar_month),
+                      onTap: () async {
+                        DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.now(),
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _monthController.text = DateFormat(
+                              'MMMM yyyy',
+                            ).format(picked);
+                          });
+                        }
+                      },
+                    ),
+
+                    _buildLabel("Rent Amount (Rs.)"),
+                    _buildTextField(
+                      initialValue: _rentAmount.toStringAsFixed(0),
+                      readOnly: true,
+                    ),
+
+                    _buildLabel("Paid Amount (Rs.) *"),
+                    _buildTextField(
+                      controller: _paidAmountController,
+                      hint: "Enter paid amount",
+                      keyboardType: TextInputType.number,
+                    ),
+
+                    _buildLabel("Payment Date *"),
+                    _buildTextField(
+                      controller: _dateController,
+                      hint: "Select date",
+                      readOnly: true,
+                      suffixIcon: const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 20,
+                      ),
+                      onTap: () async {
+                        DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.now(),
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _dateController.text = DateFormat(
+                              'dd MMM yyyy',
+                            ).format(picked);
+                          });
+                        }
+                      },
+                    ),
+
+                    _buildLabel("Payment Method"),
+                    _buildDropdown(
+                      value: _paymentMethod,
+                      items: [
+                        "Cash",
+                        "EasyPaisa",
+                        "Advance",
+                        "Bank Transfer",
+                        "Cheque",
+                      ],
+                      onChanged: (val) => setState(() => _paymentMethod = val!),
+                    ),
+
+                    _buildLabel("Status"),
+                    _buildDropdown(
+                      value: _rentStatus,
+                      items: ["Paid", "Partial", "Unpaid", "Leave"],
+                      onChanged: (val) => setState(() => _rentStatus = val!),
+                    ),
+
+                    _buildLabel("Transaction ID (Optional)"),
+                    _buildTextField(
+                      controller: _transactionIdController,
+                      hint: "e.g. EasyPaisa / Bank reference ID",
+                    ),
+
+                    _buildLabel("Notes (Optional)"),
+                    _buildTextField(
+                      controller: _notesController,
+                      hint: "Add notes...",
+                      maxLines: 2,
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // DEDUCTIONS & ADVANCE ADJUSTMENTS CARD
+              _buildSectionCard(
+                title: "DEDUCTIONS & ADVANCE",
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildLabel("Maintenance Deduction (Rs.)"),
+                    _buildTextField(
+                      controller: _maintenanceDeductionController,
+                      hint: "0",
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    _buildLabel("Deduction Reason (Optional)"),
+                    _buildTextField(
+                      controller: _deductionReasonController,
+                      hint: "e.g. Wood work / Plumbing repair",
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildLabel("Advance Deduction"),
+                              _buildTextField(
+                                controller: _advanceDeductionController,
+                                hint: "0",
+                                keyboardType: TextInputType.number,
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildLabel("Add Advance"),
+                              _buildTextField(
+                                controller: _additionalAdvanceController,
+                                hint: "0",
+                                keyboardType: TextInputType.number,
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _buildLabel("Payment Proof / Receipt (Optional)"),
+                    InkWell(
+                      onTap: _pickPaymentProof,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: _proofBytes != null
+                            ? Row(
+                                children: [
+                                  (_proofFileName ?? '').toLowerCase().endsWith(
+                                        '.pdf',
+                                      )
+                                      ? Container(
+                                          width: 48,
+                                          height: 48,
+                                          decoration: BoxDecoration(
+                                            color: Colors.red.shade50,
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.picture_as_pdf,
+                                            color: Colors.red,
+                                          ),
+                                        )
+                                      : ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          child: Image.memory(
+                                            _proofBytes!,
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      _proofFileName ?? 'Receipt selected',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xFF1E7E44),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.close,
+                                      color: Colors.red,
+                                    ),
+                                    onPressed: () => setState(() {
+                                      _proofFileName = null;
+                                      _proofBytes = null;
+                                    }),
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.receipt_long_outlined,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "Tap to attach receipt image or PDF",
+                                    style: TextStyle(
+                                      color: Colors.grey.shade700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // ADVANCE BALANCE INFO
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3E0),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFFE0B2)),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "Current Advance Balance",
+                          style: TextStyle(
+                            color: Color(0xFFE65100),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Text(
+                          "Rs. ${widget.tenant.advanceAmount.toInt()}",
+                          style: const TextStyle(
+                            color: Color(0xFFE65100),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "Remaining Advance After Entry",
+                          style: TextStyle(
+                            color: Color(0xFFE65100),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Text(
+                          "Rs. ${_computedRemainingAdvance.toInt()}",
+                          style: const TextStyle(
+                            color: Color(0xFFE65100),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(16),
+        color: Colors.white,
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF1E7E44),
+            minimumSize: const Size(double.infinity, 50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: _isSaving ? null : _savePayment,
+          child: _isSaving
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text(
+                  "Save Payment",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _savePayment() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    try {
+      final houseId = await resolveTenantHouseId(widget.tenant);
+      if (houseId == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("House not found for this tenant")),
+          );
+        }
+        return;
+      }
+
+      String? proofUrl;
+      if (_proofBytes != null && _proofFileName != null) {
+        proofUrl = await CloudinaryService.uploadBytes(
+          _proofBytes!,
+          filename: _proofFileName!,
+          folder: CloudinaryService.receiptsFolder,
+        );
+      }
+
+      final rentCol = FirebaseFirestore.instance
+          .collection("houses")
+          .doc(houseId)
+          .collection("tenant")
+          .doc(widget.tenant.id)
+          .collection("monthlyRent");
+      final docRef = rentCol.doc();
+
+      final remainingAdvance = _computedRemainingAdvance;
+      final deductionReason = _deductionReasonController.text.trim();
+      final transactionId = _transactionIdController.text.trim();
+
+      final data = PaymentModel(
+        id: docRef.id,
+        month: _monthController.text.trim(),
+        amountPaid: double.tryParse(_paidAmountController.text.trim()) ?? 0.0,
+        date: _dateController.text.trim(),
+        method: _paymentMethod,
+        notes: _notesController.text.trim(),
+        createdAt: DateTime.now(),
+        status: _rentStatus,
+        totalMonthlyRent: _rentAmount,
+        maintenanceDeduction: _maintenanceDeduction,
+        advanceDeduction: _advanceDeduction,
+        additionalAdvance: _additionalAdvance,
+        remainingAdvance: remainingAdvance,
+        deductionReason: deductionReason.isEmpty ? null : deductionReason,
+        paymentProofUrl: proofUrl,
+        transactionId: transactionId.isEmpty ? null : transactionId,
+      );
+
+      await docRef.set(data.toJson());
+
+      // Keep tenant summary fields synced with the latest rent entry
+      await FirebaseFirestore.instance
+          .collection("houses")
+          .doc(houseId)
+          .collection("tenant")
+          .doc(widget.tenant.id)
+          .update({
+            'advanceAmount': remainingAdvance,
+            'status': _rentStatus,
+            'rentreceivedmonth': _dateController.text.trim(),
+          });
+      widget.tenant.advanceAmount = remainingAdvance;
+      widget.tenant.status = _rentStatus;
+      widget.tenant.rentreceivedmonth = _dateController.text.trim();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Rent payment added successfully!")),
+        );
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  // ... (Your Helper Widgets Remain the Same) ...
+  Widget _buildSectionCard({required String title, required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[700],
+              letterSpacing: 1.1,
+            ),
+          ),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, top: 12),
+      child: Text(
+        text,
+        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+      ),
+    );
+  }
+
+  Widget _buildTextField({
+    TextEditingController? controller,
+    String? hint,
+    String? initialValue,
+    bool readOnly = false,
+    Widget? suffixIcon,
+    VoidCallback? onTap,
+    ValueChanged<String>? onChanged,
+    int maxLines = 1,
+    TextInputType? keyboardType,
+  }) {
+    return TextFormField(
+      controller: controller,
+      initialValue: initialValue,
+      readOnly: readOnly,
+      onTap: onTap,
+      onChanged: onChanged,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        hintText: hint,
+        suffixIcon: suffixIcon,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF1E7E44)),
+        ),
+        filled: true,
+        fillColor: readOnly ? Colors.grey[50] : Colors.white,
+      ),
+    );
+  }
+
+  Widget _buildDropdown({
+    required String value,
+    required List<String> items,
+    required Function(String?) onChanged,
+  }) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      items: items
+          .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+          .toList(),
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+      ),
+    );
+  }
+}

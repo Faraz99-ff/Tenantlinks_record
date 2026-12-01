@@ -1,0 +1,73 @@
+name: tenant_link
+description: "A professional property management application linking landlords and tenants seamlessly."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  cloudinary_flutter: any
+  cloudinary_url_gen: ^1.8.0
+  cloudinary_api: ^1.1.1
+  supabase_flutter: ^2.12.4
+  image_pickers: any
+  image_picker: ^1.2.2
+  json_annotation: ^4.11.0
+  cloud_firestore: any
+  firebase_core: any
+  intl: any
+  pdf: ^3.11.0
+  printing: ^5.13.0
+  file_picker: ^8.1.4
+  flutter_launcher_icons: ^0.14.4
+  path_provider: ^2.1.5
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  http: ^1.2.0
+  shared_preferences: ^2.2.3
+  firebase_auth: ^6.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  build_runner: ^2.15.0
+  json_serializable: ^6.13.2
+  flutter_native_splash: ^2.4.0
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/icon.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    background_color: "#ffffff"
+    theme_color: "#002a54"
+  windows:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    icon_size: 48
+  macos:
+    generate: true
+    image_path: "assets/icon/icon.png"
+flutter_native_splash:
+  color: "#ffffff"
+  image: "assets/icon/icon.png"
+  fullscreen: true
+
+  android_12:
+    image: "assets/icon/icon.png"
+    color: "#ffffff"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/
