@@ -100,7 +100,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
           int tenantCount = 0;
 
           for (final work in allWorks) {
-            if (work.paidBy == 'Owner') {
+            if (work.effectiveHissa == 'Owner') {
               ownerCost += work.amount;
               ownerCount++;
             } else {
@@ -376,31 +376,55 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                                         color: AppColors.textMuted,
                                       ),
                                     ),
-                                    if (item.deductFromRent) ...[
-                                      const SizedBox(height: 4),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFCCFBF1),
-                                          borderRadius: BorderRadius.circular(
-                                            8,
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primaryLight,
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            "${item.effectiveHissa}'s Hissa",
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.primaryDark,
+                                            ),
                                           ),
                                         ),
-                                        child: Text(
-                                          item.deductedMonth != null
-                                              ? 'Cut from Rent (${item.deductedMonth})'
-                                              : 'Cut from Rent',
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF0F766E),
+                                        if (item.deductFromRent)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFCCFBF1),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              item.deductedMonth != null
+                                                  ? 'Cut from Rent (${item.deductedMonth})'
+                                                  : 'Cut from Rent',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF0F766E),
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ],
                                 ),
                               ),
@@ -620,6 +644,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
             children: [
               Text('Amount: Rs. ${item.amount.toInt()}'),
               Text('Paid By: ${item.paidBy}'),
+              Text("Account / Hissa: ${item.effectiveHissa}'s Hissa"),
               Text('Category: ${item.category}'),
               Text('Date: ${DateFormat('dd MMM yyyy').format(item.date)}'),
               if (item.notes != null && item.notes!.isNotEmpty)

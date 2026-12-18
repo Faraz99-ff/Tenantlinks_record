@@ -43,7 +43,7 @@ class MaintenanceReceiptPdf {
     double ownerTotal = 0;
     double tenantTotal = 0;
     for (final w in works) {
-      if (w.paidBy == 'Owner') {
+      if (w.effectiveHissa == 'Owner') {
         ownerTotal += w.amount;
       } else {
         tenantTotal += w.amount;
@@ -178,7 +178,7 @@ class MaintenanceReceiptPdf {
                       ),
                     ),
                     pw.Text(
-                      'Owner: Rs. ${ownerTotal.toInt()}  |  Tenant: Rs. ${tenantTotal.toInt()}',
+                      'Owner Hissa: Rs. ${ownerTotal.toInt()}  |  Tenant Hissa: Rs. ${tenantTotal.toInt()}',
                       style: pw.TextStyle(fontSize: 8.5, color: slateMuted),
                     ),
                   ],
@@ -209,7 +209,7 @@ class MaintenanceReceiptPdf {
                   _th('Work / Notes'),
                   _th('Category'),
                   _th('Date'),
-                  _th('Paid By'),
+                  _th('Paid By / Hissa'),
                   _th('Amount', align: pw.TextAlign.right),
                 ],
               ),
@@ -245,7 +245,7 @@ class MaintenanceReceiptPdf {
                     ),
                     _td(w.category, color: slateMuted),
                     _td(DateFormat('dd MMM yyyy').format(w.date)),
-                    _td(w.paidBy, bold: true),
+                    _td("${w.paidBy} (${w.effectiveHissa}'s)", bold: true),
                     _td(
                       'Rs. ${w.amount.toInt()}',
                       bold: true,
@@ -271,10 +271,7 @@ class MaintenanceReceiptPdf {
     await Printing.layoutPdf(onLayout: (_) async => pdf.save());
   }
 
-  static pw.Widget _th(
-    String text, {
-    pw.TextAlign align = pw.TextAlign.left,
-  }) {
+  static pw.Widget _th(String text, {pw.TextAlign align = pw.TextAlign.left}) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: pw.Text(

@@ -799,10 +799,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           final tenant = filteredTenants[index];
                           final latestPayment = latestByTenant[tenant.id];
                           final houseId = tenant.houseId ?? '';
-                          return _buildAccountCard(
-                            tenant,
-                            latestPayment,
-                            houseId,
+                          return AppFadeSlideIn(
+                            delayMs: (index * 45).clamp(0, 270),
+                            child: _buildAccountCard(
+                              tenant,
+                              latestPayment,
+                              houseId,
+                            ),
                           );
                         },
                       ),

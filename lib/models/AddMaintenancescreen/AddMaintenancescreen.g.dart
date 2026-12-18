@@ -20,6 +20,9 @@ WorkMaintenanceModel _$WorkMaintenanceModelFromJson(
   notes: json['notes'] as String?,
   attachmentName: json['attachmentName'] as String?,
   receiptUrl: json['receiptUrl'] as String?,
+  deductFromRent: json['deductFromRent'] as bool? ?? false,
+  deductedMonth: json['deductedMonth'] as String?,
+  hissa: json['hissa'] as String?,
 );
 
 Map<String, dynamic> _$WorkMaintenanceModelToJson(
@@ -36,4 +39,7 @@ Map<String, dynamic> _$WorkMaintenanceModelToJson(
   'notes': instance.notes,
   'attachmentName': instance.attachmentName,
   'receiptUrl': instance.receiptUrl,
+  'deductFromRent': instance.deductFromRent,
+  'deductedMonth': instance.deductedMonth,
+  'hissa': instance.hissa,
 };

@@ -720,9 +720,11 @@ class _TenantsScreenState extends State<TenantsScreen> {
                             final entry = groupedData.entries.elementAt(
                               groupIndex,
                             );
-                            return AppCard(
-                              padding: EdgeInsets.zero,
-                              child: Column(
+                            return AppFadeSlideIn(
+                              delayMs: (groupIndex * 60).clamp(0, 240),
+                              child: AppCard(
+                                padding: EdgeInsets.zero,
+                                child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Padding(
@@ -802,6 +804,7 @@ class _TenantsScreenState extends State<TenantsScreen> {
                                   ),
                                 ],
                               ),
+                            ),
                             );
                           },
                         ),
@@ -823,15 +826,20 @@ class _TenantsScreenState extends State<TenantsScreen> {
     final double expected =
         latestPayment?.totalMonthlyRent ?? person.monthlyAmount;
     final double paid = latestPayment?.amountPaid ?? person.monthlyAmount;
-    final double baqi = (expected - paid) > 0 ? (expected - paid) : 0;
+    final double maintDed = latestPayment?.maintenanceDeduction ?? 0.0;
+    final double advDed = latestPayment?.advanceDeduction ?? 0.0;
+    final double baqi = (expected - paid - maintDed - advDed) > 0
+        ? (expected - paid - maintDed - advDed)
+        : 0;
     final String monthText = latestPayment?.month ?? person.rentmonth ?? '';
     final String displayStatus = latestPayment?.displayStatus ?? person.status;
 
-    return InkWell(
+    return AppScaleTap(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => TenantDetailScreen(tenant: person)),
+        AppPageRoute(builder: (_) => TenantDetailScreen(tenant: person)),
       ),
+      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
@@ -913,6 +921,15 @@ class _TenantsScreenState extends State<TenantsScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          if (maintDed > 0)
+                            TextSpan(
+                              text:
+                                  '  •  Maint. Cut: Rs. ${_numFmt.format(maintDed.toInt())}',
+                              style: const TextStyle(
+                                color: Color(0xFF0F766E),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           if (baqi > 0)
                             TextSpan(
                               text:

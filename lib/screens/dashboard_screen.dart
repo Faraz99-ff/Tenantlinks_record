@@ -194,69 +194,76 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildHeader(context),
+                          AppFadeSlideIn(
+                            delayMs: 0,
+                            child: _buildHeader(context),
+                          ),
                           const SizedBox(height: 18),
 
                           // Row 1: Properties | Active | Left
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _PastelStatCard(
-                                  bgColor: AppColors.primaryLight,
-                                  iconBg: const Color(0xFFD0E6FA),
-                                  iconColor: AppColors.primary,
-                                  icon: Icons.apartment_rounded,
-                                  value: houseSnapshot.hasData
-                                      ? '$totalProperties'
-                                      : '...',
-                                  label: 'Properties',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const PropertiesScreen(),
+                          AppFadeSlideIn(
+                            delayMs: 60,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _PastelStatCard(
+                                    bgColor: AppColors.primaryLight,
+                                    iconBg: const Color(0xFFD0E6FA),
+                                    iconColor: AppColors.primary,
+                                    icon: Icons.apartment_rounded,
+                                    value: houseSnapshot.hasData
+                                        ? '$totalProperties'
+                                        : '...',
+                                    label: 'Properties',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      AppPageRoute(
+                                        builder: (_) =>
+                                            const PropertiesScreen(),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _PastelStatCard(
-                                  bgColor: const Color(0xFFF3E8FF),
-                                  iconBg: const Color(0xFFE3CFFF),
-                                  iconColor: const Color(0xFF8B3DFF),
-                                  icon: Icons.groups_rounded,
-                                  value: tenantSnapshot.hasData
-                                      ? '$activeCount'
-                                      : '...',
-                                  label: 'Active',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const TenantsScreen(),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _PastelStatCard(
+                                    bgColor: const Color(0xFFF3E8FF),
+                                    iconBg: const Color(0xFFE3CFFF),
+                                    iconColor: const Color(0xFF8B3DFF),
+                                    icon: Icons.groups_rounded,
+                                    value: tenantSnapshot.hasData
+                                        ? '$activeCount'
+                                        : '...',
+                                    label: 'Active',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      AppPageRoute(
+                                        builder: (_) => const TenantsScreen(),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _PastelStatCard(
-                                  bgColor: const Color(0xFFFFF5DC),
-                                  iconBg: const Color(0xFFFFE4B5),
-                                  iconColor: const Color(0xFFD97706),
-                                  icon: Icons.person_off_outlined,
-                                  value: tenantSnapshot.hasData
-                                      ? '$leftCount'
-                                      : '...',
-                                  label: 'Left',
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const TenantsScreen(),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _PastelStatCard(
+                                    bgColor: const Color(0xFFFFF5DC),
+                                    iconBg: const Color(0xFFFFE4B5),
+                                    iconColor: const Color(0xFFD97706),
+                                    icon: Icons.person_off_outlined,
+                                    value: tenantSnapshot.hasData
+                                        ? '$leftCount'
+                                        : '...',
+                                    label: 'Left',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      AppPageRoute(
+                                        builder: (_) => const TenantsScreen(),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 10),
 
@@ -543,10 +550,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? 'Paid: Rs. ${paid.toInt()} (Total: Rs. ${total.toInt()})'
         : 'Paid: Rs. ${paid.toInt()}';
 
-    return InkWell(
+    return AppScaleTap(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(
+        AppPageRoute(
           builder: (_) => TenantDetailScreen(tenant: tenant),
         ),
       ),
@@ -802,7 +809,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         onPressed: () => Navigator.push(
                           context,
-                          MaterialPageRoute(
+                          AppPageRoute(
                             builder: (_) => const NotificationsScreen(),
                           ),
                         ),

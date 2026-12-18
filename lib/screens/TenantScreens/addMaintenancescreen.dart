@@ -41,6 +41,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   final TextEditingController _deductMonthController = TextEditingController();
 
   String paidBy = 'Owner';
+  String hissa = 'Owner'; // 'Owner' or 'Tenant' (whose account/hissa the expense belongs to)
   String? attachedFileName;
   Uint8List? _attachedBytes;
   String? _existingReceiptUrl;
@@ -75,6 +76,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       _amountController.text = existing.amount.toInt().toString();
       _notesController.text = existing.notes ?? '';
       paidBy = existing.paidBy == 'Tenant' ? 'Tenant' : 'Owner';
+      hissa = existing.effectiveHissa == 'Tenant' ? 'Tenant' : 'Owner';
       selectedCategory = categories.contains(existing.category)
           ? existing.category
           : 'Others';
@@ -209,6 +211,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
         receiptUrl: receiptUrl,
         deductFromRent: _deductFromRent,
         deductedMonth: _deductFromRent ? targetMonth : null,
+        hissa: hissa,
       );
 
       // Step 2: Push into the resolved subcollection path
@@ -231,7 +234,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
             .get();
 
         final workReason =
-            '${maintenanceRecord.workTitle} ($paidBy: Rs. ${maintenanceRecord.amount.toInt()})';
+            '${maintenanceRecord.workTitle} ($hissa\'s Hissa • Paid by $paidBy: Rs. ${maintenanceRecord.amount.toInt()})';
 
         if (existingSnap.docs.isNotEmpty) {
           final rentDoc = existingSnap.docs.first;
@@ -646,7 +649,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
             ),
             const SizedBox(height: 16),
 
-            _buildFieldLabel('Paid By'),
+            _buildFieldLabel('Paid By (Who Paid Cash)'),
             Row(
               children: [
                 Expanded(
@@ -657,6 +660,47 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                   child: _buildToggleButton('By Tenant', paidBy == 'Tenant'),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+
+            _buildFieldLabel("Account / Hissa (Owner's ya Tenant's Hissa)"),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildToggleButton(
+                    "Owner's Hissa",
+                    hissa == 'Owner',
+                    onTap: () => setState(() => hissa = 'Owner'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildToggleButton(
+                    "Tenant's Hissa",
+                    hissa == 'Tenant',
+                    onTap: () => setState(() => hissa = 'Tenant'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                hissa == 'Owner'
+                    ? "Selected: Owner's Hissa (Paid by $paidBy) — Owner responsibility"
+                    : "Selected: Tenant's Hissa (Paid by $paidBy) — Tenant responsibility",
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryDark,
+                ),
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -882,7 +926,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                                 horizontal: 12.0,
                               ),
                               child: Text(
-                                '${attachedFileName ?? "Attached Receipt"}',
+                                attachedFileName ?? 'Attached Receipt',
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1061,13 +1105,18 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
     );
   }
 
-  Widget _buildToggleButton(String label, bool isSelected) {
+  Widget _buildToggleButton(
+    String label,
+    bool isSelected, {
+    VoidCallback? onTap,
+  }) {
     return InkWell(
-      onTap: () {
-        setState(() {
-          paidBy = label.contains('Owner') ? 'Owner' : 'Tenant';
-        });
-      },
+      onTap: onTap ??
+          () {
+            setState(() {
+              paidBy = label.contains('Owner') ? 'Owner' : 'Tenant';
+            });
+          },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(

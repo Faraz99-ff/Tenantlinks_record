@@ -62,9 +62,19 @@ class _BottomnavigationscreenState extends State<Bottomnavigationscreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        transitionBuilder: (child, animation) =>
-            FadeTransition(opacity: animation, child: child),
+        duration: const Duration(milliseconds: 300),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.025),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
         child: KeyedSubtree(
           key: ValueKey(currentIndex),
           child: pages[currentIndex],

@@ -534,7 +534,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                               children: _tenantWorks.take(6).map((w) {
                                 return ActionChip(
                                   label: Text(
-                                    '${w.workTitle} • Rs.${w.amount.toInt()} (${w.paidBy})',
+                                    "${w.workTitle} • Rs.${w.amount.toInt()} • ${w.effectiveHissa}'s Hissa",
                                     style: const TextStyle(fontSize: 11),
                                   ),
                                   backgroundColor: Colors.white,
@@ -545,7 +545,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                                   ),
                                   onPressed: () => _applyWorkCut(
                                     w.amount,
-                                    '${w.workTitle} (${w.paidBy})',
+                                    "${w.workTitle} (${w.effectiveHissa}'s Hissa • Paid by ${w.paidBy})",
                                   ),
                                 );
                               }).toList(),

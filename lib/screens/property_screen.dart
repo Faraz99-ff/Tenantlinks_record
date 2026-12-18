@@ -207,26 +207,29 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                             ? housedetail.localImage
                             : housedetail.imageUrl;
 
-                        return InkWell(
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  PropertyDetailScreen(house: housedetail),
+                        return AppFadeSlideIn(
+                          delayMs: (index * 55).clamp(0, 275),
+                          child: AppScaleTap(
+                            onTap: () => Navigator.push(
+                              context,
+                              AppPageRoute(
+                                builder: (_) =>
+                                    PropertyDetailScreen(house: housedetail),
+                              ),
                             ),
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          child: PropertyCard(
-                            image: image,
-                            title: housedetail.houseName,
-                            address: housedetail.location,
-                            portions: housedetail.portionType,
-                            onEdit: () => showDialog(
-                              context: context,
-                              builder: (_) =>
-                                  AddHouseDialog(existingHouse: housedetail),
+                            borderRadius: BorderRadius.circular(16),
+                            child: PropertyCard(
+                              image: image,
+                              title: housedetail.houseName,
+                              address: housedetail.location,
+                              portions: housedetail.portionType,
+                              onEdit: () => showDialog(
+                                context: context,
+                                builder: (_) =>
+                                    AddHouseDialog(existingHouse: housedetail),
+                              ),
+                              onDelete: () => _confirmDeleteHouse(housedetail),
                             ),
-                            onDelete: () => _confirmDeleteHouse(housedetail),
                           ),
                         );
                       },

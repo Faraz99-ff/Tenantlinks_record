@@ -725,6 +725,137 @@ class AppDashboardSkeleton extends StatelessWidget {
   }
 }
 
+/// Smooth fade + gentle upward slide entrance animation for cards and list rows.
+class AppFadeSlideIn extends StatefulWidget {
+  final Widget child;
+  final int delayMs;
+  final Duration duration;
+  final double offsetY;
+
+  const AppFadeSlideIn({
+    super.key,
+    required this.child,
+    this.delayMs = 0,
+    this.duration = const Duration(milliseconds: 360),
+    this.offsetY = 14,
+  });
+
+  @override
+  State<AppFadeSlideIn> createState() => _AppFadeSlideInState();
+}
+
+class _AppFadeSlideInState extends State<AppFadeSlideIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _opacity = curved;
+    _slide = Tween<Offset>(
+      begin: Offset(0, widget.offsetY / 100),
+      end: Offset.zero,
+    ).animate(curved);
+
+    if (widget.delayMs <= 0) {
+      _controller.forward();
+    } else {
+      Future.delayed(Duration(milliseconds: widget.delayMs), () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _slide, child: widget.child),
+    );
+  }
+}
+
+/// Smooth tactile scale-on-press wrapper for interactive cards and tiles.
+class AppScaleTap extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final BorderRadius? borderRadius;
+
+  const AppScaleTap({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.borderRadius,
+  });
+
+  @override
+  State<AppScaleTap> createState() => _AppScaleTapState();
+}
+
+class _AppScaleTapState extends State<AppScaleTap> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScale(
+      scale: _pressed ? 0.975 : 1.0,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      child: InkWell(
+        onTap: widget.onTap,
+        onTapDown: widget.onTap != null
+            ? (_) => setState(() => _pressed = true)
+            : null,
+        onTapCancel: () => setState(() => _pressed = false),
+        onTapUp: (_) => setState(() => _pressed = false),
+        borderRadius: widget.borderRadius ?? BorderRadius.circular(16),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Smooth slide + fade page route used across screen transitions.
+class AppPageRoute<T> extends PageRouteBuilder<T> {
+  AppPageRoute({required WidgetBuilder builder})
+    : super(
+        transitionDuration: const Duration(milliseconds: 300),
+        reverseTransitionDuration: const Duration(milliseconds: 240),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            builder(context),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.05, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
+}
+
 /// Consistent section header with optional trailing action widget.
 class SectionHeader extends StatelessWidget {
   final String title;

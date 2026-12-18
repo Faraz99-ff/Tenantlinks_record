@@ -1842,7 +1842,10 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
         childAspectRatio: 0.78,
       ),
       itemCount: items.length,
-      itemBuilder: (_, index) => _buildMediaTile(items[index]),
+      itemBuilder: (_, index) => AppFadeSlideIn(
+        delayMs: (index * 40).clamp(0, 240),
+        child: _buildMediaTile(items[index]),
+      ),
     );
   }
 
