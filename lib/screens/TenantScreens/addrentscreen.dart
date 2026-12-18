@@ -76,10 +76,12 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
       _maintenanceDeductionController.text =
           (existing.maintenanceDeduction ?? 0).toInt().toString();
       _deductionReasonController.text = existing.deductionReason ?? '';
-      _advanceDeductionController.text =
-          (existing.advanceDeduction ?? 0).toInt().toString();
-      _additionalAdvanceController.text =
-          (existing.additionalAdvance ?? 0).toInt().toString();
+      _advanceDeductionController.text = (existing.advanceDeduction ?? 0)
+          .toInt()
+          .toString();
+      _additionalAdvanceController.text = (existing.additionalAdvance ?? 0)
+          .toInt()
+          .toString();
       _transactionIdController.text = existing.transactionId ?? '';
       const methods = [
         'Cash',
@@ -125,10 +127,9 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
           .doc(widget.tenant.id)
           .collection('maintenancework')
           .get();
-      final list = snap.docs
-          .map((d) => WorkMaintenanceModel.fromJson(d.data()))
-          .toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
+      final list =
+          snap.docs.map((d) => WorkMaintenanceModel.fromJson(d.data())).toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
       if (mounted) {
         setState(() {
           _tenantWorks = list;
@@ -143,8 +144,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
   void _applyWorkCut(double cutAmount, String reason, {bool zeroCash = false}) {
     final net = zeroCash
         ? 0.0
-        : (_rentAmount - cutAmount - _advanceDeduction)
-              .clamp(0.0, _rentAmount);
+        : (_rentAmount - cutAmount - _advanceDeduction).clamp(0.0, _rentAmount);
     setState(() {
       _maintenanceDeductionController.text = cutAmount.toInt().toString();
       _deductionReasonController.text = reason;
@@ -261,7 +261,10 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
         ),
         title: Text(
           _isEditing ? "Edit Rent Payment" : "Add Rent Payment",
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -367,6 +370,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                       controller: _paidAmountController,
                       hint: "Enter paid amount",
                       keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
                     ),
 
                     _buildLabel("Payment Date *"),
@@ -424,10 +428,11 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                         setState(() {
                           _rentStatus = val;
                           if (val == 'Cut from Maintenance') {
-                            final net = (_rentAmount -
-                                    _maintenanceDeduction -
-                                    _advanceDeduction)
-                                .clamp(0.0, _rentAmount);
+                            final net =
+                                (_rentAmount -
+                                        _maintenanceDeduction -
+                                        _advanceDeduction)
+                                    .clamp(0.0, _rentAmount);
                             _paidAmountController.text =
                                 (_maintenanceDeduction >= _rentAmount
                                         ? 0
@@ -561,43 +566,102 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setState(() {}),
                     ),
-                    if (_maintenanceDeduction > 0) ...[
+                    if (_maintenanceDeduction > 0 ||
+                        _advanceDeduction > 0 ||
+                        (_rentAmount -
+                                _maintenanceDeduction -
+                                _advanceDeduction -
+                                (double.tryParse(
+                                      _paidAmountController.text.trim(),
+                                    ) ??
+                                    0.0)) >
+                            0) ...[
                       const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Net Cash After Cut: Rs. ${(_rentAmount - _maintenanceDeduction - _advanceDeduction).clamp(0, _rentAmount).toInt()}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                      Builder(
+                        builder: (_) {
+                          final paidNow =
+                              double.tryParse(
+                                _paidAmountController.text.trim(),
+                              ) ??
+                              0.0;
+                          final afterCutsDue =
+                              (_rentAmount -
+                                      _maintenanceDeduction -
+                                      _advanceDeduction)
+                                  .clamp(0.0, _rentAmount);
+                          final remainingUnpaid = (afterCutsDue - paidNow)
+                              .clamp(0.0, _rentAmount);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Due After Cuts: Rs. ${afterCutsDue.toInt()}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                  ),
+                                  if (_maintenanceDeduction > 0)
+                                    TextButton(
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed: () {
+                                        setState(() {
+                                          _paidAmountController.text = '0';
+                                          _rentStatus = 'Cut from Maintenance';
+                                        });
+                                      },
+                                      child: const Text(
+                                        'Set Rs. 0 (Cut from Maint)',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _paidAmountController.text = '0';
-                                _rentStatus = 'Cut from Maintenance';
-                              });
-                            },
-                            child: const Text(
-                              'Set Rs. 0 (Cut from Maint)',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                              const SizedBox(height: 4),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: remainingUnpaid > 0
+                                      ? AppColors.warningBg
+                                      : AppColors.successBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  remainingUnpaid > 0
+                                      ? 'Remaining Rent Balance (Baqi): Rs. ${remainingUnpaid.toInt()} (will show on Receipt)'
+                                      : 'Remaining Rent Balance (Baqi): Rs. 0 (Settled)',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: remainingUnpaid > 0
+                                        ? AppColors.warning
+                                        : AppColors.success,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ],
                     _buildLabel("Deduction Reason (Optional)"),
@@ -651,7 +715,8 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.grey.shade300),
                         ),
-                        child: (_proofBytes != null ||
+                        child:
+                            (_proofBytes != null ||
                                 (!_removeExistingProof &&
                                     _existingProofUrl != null &&
                                     _existingProofUrl!.isNotEmpty))
@@ -675,8 +740,9 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                                             ),
                                           )
                                         : ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                             child: Image.memory(
                                               _proofBytes!,
                                               width: 48,

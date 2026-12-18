@@ -540,7 +540,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final payment = item.latestPayment;
     final double paid = payment?.amountPaid ?? tenant.monthlyAmount;
     final double maintDed = payment?.maintenanceDeduction ?? 0.0;
+    final double advDed = payment?.advanceDeduction ?? 0.0;
     final double total = payment?.totalMonthlyRent ?? tenant.monthlyAmount;
+    final double remainingDue = (total - paid - maintDed - advDed) > 0
+        ? (total - paid - maintDed - advDed)
+        : 0.0;
     final double remainingAdv =
         payment?.remainingAdvance ?? tenant.advanceAmount;
     final String monthText = payment?.month ?? tenant.rentmonth ?? '';
@@ -632,6 +636,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             'Maint. Cut: Rs. ${maintDed.toInt()}',
                             style: const TextStyle(
                               color: Color(0xFF0F766E),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      if (remainingDue > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.dangerBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: AppColors.danger.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Text(
+                            'Remaining: Rs. ${remainingDue.toInt()}',
+                            style: const TextStyle(
+                              color: AppColors.danger,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                             ),

@@ -41,7 +41,8 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   final TextEditingController _deductMonthController = TextEditingController();
 
   String paidBy = 'Owner';
-  String hissa = 'Owner'; // 'Owner' or 'Tenant' (whose account/hissa the expense belongs to)
+  String hissa =
+      'Owner'; // 'Owner' or 'Tenant' (whose account/hissa the expense belongs to)
   String? attachedFileName;
   Uint8List? _attachedBytes;
   String? _existingReceiptUrl;
@@ -85,9 +86,12 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       _existingReceiptUrl = existing.receiptUrl;
       _deductFromRent = existing.deductFromRent;
       _deductMonthController.text =
-          existing.deductedMonth ?? DateFormat('MMMM yyyy').format(existing.date);
+          existing.deductedMonth ??
+          DateFormat('MMMM yyyy').format(existing.date);
     } else {
-      _deductMonthController.text = DateFormat('MMMM yyyy').format(selectedDate);
+      _deductMonthController.text = DateFormat(
+        'MMMM yyyy',
+      ).format(selectedDate);
     }
     _dateController.text =
         "${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.year}";
@@ -247,8 +251,10 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
           final advCut = existingRent.advanceDeduction ?? 0.0;
           final newPaid = _noCashPaidCutFromMaint
               ? 0.0
-              : (existingRent.amountPaid - maintenanceRecord.amount)
-                    .clamp(0.0, totalRent);
+              : (existingRent.amountPaid - maintenanceRecord.amount).clamp(
+                  0.0,
+                  totalRent,
+                );
           final combinedReason = (existingRent.deductionReason ?? '').trim();
           final updatedReason = combinedReason.isEmpty
               ? workReason
@@ -278,8 +284,8 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
           final cashPaid = _noCashPaidCutFromMaint
               ? 0.0
               : (totalRent - maintenanceRecord.amount).clamp(0.0, totalRent);
-          final newStatus = (_noCashPaidCutFromMaint ||
-                  maintenanceRecord.amount >= totalRent)
+          final newStatus =
+              (_noCashPaidCutFromMaint || maintenanceRecord.amount >= totalRent)
               ? 'Cut from Maintenance'
               : 'Paid';
           final rentDoc = rentCol.doc();
@@ -439,9 +445,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _isEditing
-                  ? 'Edit Work / Maintenance'
-                  : 'Add Work / Maintenance',
+              _isEditing ? 'Edit Work / Maintenance' : 'Add Work / Maintenance',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -598,6 +602,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                       TextFormField(
                         controller: _amountController,
                         keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
                             return 'Enter amount';
@@ -841,7 +846,9 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                 ),
                 subtitle: Text(
                   _noCashPaidCutFromMaint
-                      ? 'Monthly rent receipt will show Rs. 0 cash & Rs. ${workAmt.toInt()} cut from maintenance.'
+                      ? (remainingAfterCut > 0
+                            ? 'Rent: Rs. ${monthlyRent.toInt()} • Maint. Cut: Rs. ${workAmt.toInt()} • Remaining Due (Baqi): Rs. ${remainingAfterCut.toInt()} (shown on receipt)'
+                            : 'Rent: Rs. ${monthlyRent.toInt()} • Maint. Cut: Rs. ${workAmt.toInt()} • Remaining Due: Rs. 0 (Settled)')
                       : 'Remaining cash rent due after cut: Rs. ${remainingAfterCut.toInt()}',
                   style: const TextStyle(fontSize: 11.5),
                 ),
@@ -854,7 +861,8 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   }
 
   Widget _buildNotesCard() {
-    bool hasFile = attachedFileName != null ||
+    bool hasFile =
+        attachedFileName != null ||
         (!_removeExistingReceipt &&
             _existingReceiptUrl != null &&
             _existingReceiptUrl!.isNotEmpty);
@@ -1111,7 +1119,8 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
     VoidCallback? onTap,
   }) {
     return InkWell(
-      onTap: onTap ??
+      onTap:
+          onTap ??
           () {
             setState(() {
               paidBy = label.contains('Owner') ? 'Owner' : 'Tenant';
@@ -1123,9 +1132,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
           color: isSelected ? AppColors.primaryLight : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected
-                ? AppColors.primary
-                : const Color(0xFFE0E0E0),
+            color: isSelected ? AppColors.primary : const Color(0xFFE0E0E0),
             width: isSelected ? 1.5 : 1,
           ),
         ),

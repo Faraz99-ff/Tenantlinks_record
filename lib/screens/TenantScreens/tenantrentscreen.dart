@@ -71,6 +71,27 @@ class _RentScreenState extends State<RentScreen> {
                   'Advance Cut',
                   'Rs. ${_numFmt.format(rent.advanceDeduction!.toInt())}',
                 ),
+              Builder(
+                builder: (_) {
+                  final expectedRent =
+                      rent.totalMonthlyRent ?? widget.tenant.monthlyAmount;
+                  final remDue =
+                      (expectedRent -
+                              rent.amountPaid -
+                              (rent.maintenanceDeduction ?? 0) -
+                              (rent.advanceDeduction ?? 0))
+                          .clamp(0.0, expectedRent);
+                  if (remDue <= 0 && (rent.maintenanceDeduction ?? 0) <= 0) {
+                    return const SizedBox.shrink();
+                  }
+                  return _detailRow(
+                    'Remaining Due (Baqi)',
+                    remDue > 0
+                        ? 'Rs. ${_numFmt.format(remDue.toInt())}'
+                        : 'Rs. 0 (Settled)',
+                  );
+                },
+              ),
               if ((rent.additionalAdvance ?? 0) > 0)
                 _detailRow(
                   'Added Advance',
@@ -396,6 +417,16 @@ class _RentScreenState extends State<RentScreen> {
                                   rent.maintenanceDeduction?.toInt() ?? 0;
                               final advDed =
                                   rent.advanceDeduction?.toInt() ?? 0;
+                              final expectedRent =
+                                  rent.totalMonthlyRent ??
+                                  widget.tenant.monthlyAmount;
+                              final remainingDue =
+                                  (expectedRent -
+                                          rent.amountPaid -
+                                          maintDed -
+                                          advDed)
+                                      .clamp(0.0, expectedRent)
+                                      .toInt();
                               final hasProof =
                                   rent.paymentProofUrl != null &&
                                   rent.paymentProofUrl!.isNotEmpty;
@@ -498,6 +529,12 @@ class _RentScreenState extends State<RentScreen> {
                                                     'Adv Cut: -Rs. $advDed',
                                                     AppColors.info,
                                                     AppColors.infoBg,
+                                                  ),
+                                                if (remainingDue > 0)
+                                                  _miniBadge(
+                                                    'Remaining: Rs. ${_numFmt.format(remainingDue)}',
+                                                    AppColors.danger,
+                                                    AppColors.dangerBg,
                                                   ),
                                               ],
                                             ),

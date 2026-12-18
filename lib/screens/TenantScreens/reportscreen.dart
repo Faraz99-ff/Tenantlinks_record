@@ -167,6 +167,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final rent = list[index];
+                        final expected =
+                            rent.totalMonthlyRent ?? tenant.monthlyAmount;
+                        final remBaqi =
+                            (expected -
+                                    rent.amountPaid -
+                                    (rent.maintenanceDeduction ?? 0) -
+                                    (rent.advanceDeduction ?? 0))
+                                .clamp(0.0, expected);
                         return Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
@@ -197,12 +205,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                       ),
                                     ),
                                     if ((rent.maintenanceDeduction ?? 0) > 0 ||
-                                        (rent.advanceDeduction ?? 0) > 0)
+                                        (rent.advanceDeduction ?? 0) > 0 ||
+                                        remBaqi > 0)
                                       Text(
-                                        "Deductions — Maint: Rs.${(rent.maintenanceDeduction ?? 0).toInt()}, Adv: Rs.${(rent.advanceDeduction ?? 0).toInt()}",
+                                        "Cuts — Maint: Rs.${(rent.maintenanceDeduction ?? 0).toInt()}, Adv: Rs.${(rent.advanceDeduction ?? 0).toInt()}${remBaqi > 0 ? ' • Remaining: Rs.${remBaqi.toInt()}' : ''}",
                                         style: TextStyle(
-                                          color: Colors.orange.shade700,
+                                          color: remBaqi > 0
+                                              ? AppColors.danger
+                                              : Colors.orange.shade700,
                                           fontSize: 11,
+                                          fontWeight: remBaqi > 0
+                                              ? FontWeight.w600
+                                              : FontWeight.normal,
                                         ),
                                       ),
                                     if (rent.transactionId != null &&
@@ -828,6 +842,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         latestPayment?.totalMonthlyRent ?? tenant.monthlyAmount;
     final double paid = latestPayment?.amountPaid ?? tenant.monthlyAmount;
     final double maintCut = latestPayment?.maintenanceDeduction ?? 0.0;
+    final double advCut = latestPayment?.advanceDeduction ?? 0.0;
+    final double remBaqi = (expected - paid - maintCut - advCut) > 0
+        ? (expected - paid - maintCut - advCut)
+        : 0.0;
     final String monthLabel = latestPayment?.month ?? tenant.rentmonth ?? '';
     final String status = latestPayment?.displayStatus ?? tenant.status;
     final bool isPaid = status.trim().toLowerCase() == 'paid';
@@ -979,6 +997,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                      if (remBaqi > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.dangerBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Remaining: Rs. ${remBaqi.toInt()}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.danger,
+                            ),
                           ),
                         ),
                     ],

@@ -121,12 +121,6 @@ class RentReceiptPdf {
     final String lowerStatus = rawStatus.toLowerCase();
     final bool isCutFromMaint = lowerStatus == 'cut from maintenance';
     final bool isPaid = lowerStatus == 'paid' || lowerStatus == 'leave';
-    final String statusPillText = isPaid && lowerStatus == 'paid'
-        ? 'PAID IN FULL'
-        : (isCutFromMaint ? 'CUT FROM MAINTENANCE' : rawStatus.toUpperCase());
-    final String stampText = isPaid && lowerStatus == 'paid'
-        ? 'PAID'
-        : (isCutFromMaint ? 'MAINT. CUT' : rawStatus.toUpperCase());
 
     final double agreedRent = payment?.totalMonthlyRent ?? tenant.monthlyAmount;
     final double amountPaid = payment?.amountPaid ?? tenant.monthlyAmount;
@@ -137,6 +131,21 @@ class RentReceiptPdf {
     final double prevAdv = (bakayaAdv + advCut - addAdv) < 0
         ? 0.0
         : (bakayaAdv + advCut - addAdv);
+    final double remainingDue =
+        (agreedRent - amountPaid - maintCut - advCut) < 0
+        ? 0.0
+        : (agreedRent - amountPaid - maintCut - advCut);
+
+    final String statusPillText = isPaid && lowerStatus == 'paid'
+        ? 'PAID IN FULL'
+        : (isCutFromMaint
+              ? (remainingDue > 0
+                    ? 'PARTIAL MAINT. CUT'
+                    : 'CUT FROM MAINTENANCE')
+              : rawStatus.toUpperCase());
+    final String stampText = isPaid && lowerStatus == 'paid'
+        ? 'PAID'
+        : (isCutFromMaint ? 'MAINT. CUT' : rawStatus.toUpperCase());
 
     final String txDate =
         payment?.date ??
@@ -508,6 +517,14 @@ class RentReceiptPdf {
                           slateDark,
                         ),
                         _kvRow(
+                          'Remaining Due (Baqi)',
+                          remainingDue > 0
+                              ? 'Rs. ${remainingDue.toInt()}'
+                              : 'Rs. 0 (Settled)',
+                          slateMuted,
+                          remainingDue > 0 ? redAccent : emerald,
+                        ),
+                        _kvRow(
                           'Receipt Type',
                           'Official Customer Copy',
                           slateMuted,
@@ -694,6 +711,30 @@ class RentReceiptPdf {
                       ),
                     ],
                   ),
+                if (remainingDue > 0)
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: PdfColor.fromHex('#FEF2F2'),
+                    ),
+                    children: [
+                      _td('Remaining Rent Balance (Baqi)', bold: true),
+                      _td(
+                        'Unpaid portion after maintenance cut & cash paid',
+                        color: slateMuted,
+                      ),
+                      _td(
+                        'Rs. ${remainingDue.toInt()}',
+                        color: redAccent,
+                        align: pw.TextAlign.right,
+                      ),
+                      _td(
+                        'Rs. ${remainingDue.toInt()}',
+                        bold: true,
+                        color: redAccent,
+                        align: pw.TextAlign.right,
+                      ),
+                    ],
+                  ),
               ],
             ),
 
@@ -746,6 +787,55 @@ class RentReceiptPdf {
                 ],
               ),
             ),
+
+            if (remainingDue > 0) ...[
+              pw.SizedBox(height: 8),
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: pw.BoxDecoration(
+                  color: PdfColor.fromHex('#FFF7ED'),
+                  borderRadius: pw.BorderRadius.circular(8),
+                  border: pw.Border.all(color: PdfColor.fromHex('#FDBA74')),
+                ),
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'REMAINING RENT BALANCE DUE (BAQI)',
+                          style: pw.TextStyle(
+                            color: PdfColor.fromHex('#C2410C'),
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                        pw.SizedBox(height: 2),
+                        pw.Text(
+                          'Pending rent after Rs. ${maintCut.toInt()} maintenance cut & Rs. ${amountPaid.toInt()} cash received',
+                          style: pw.TextStyle(
+                            color: slateMuted,
+                            fontSize: 8,
+                          ),
+                        ),
+                      ],
+                    ),
+                    pw.Text(
+                      'Rs. ${remainingDue.toInt()}',
+                      style: pw.TextStyle(
+                        color: PdfColor.fromHex('#C2410C'),
+                        fontSize: 16,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             pw.SizedBox(height: 12),
 
