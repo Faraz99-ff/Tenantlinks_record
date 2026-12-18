@@ -4,6 +4,7 @@ import 'package:tenant_link/models/addrentmodel/addrentmodel.dart';
 import 'package:tenant_link/models/app_notification.dart';
 import 'package:tenant_link/models/house_model.dart';
 import 'package:tenant_link/models/tenantdetails.dart';
+import 'package:tenant_link/services/firestore_helper.dart';
 import 'package:tenant_link/widgets/app_ui.dart';
 
 void main() {
@@ -172,6 +173,29 @@ void main() {
       expect(rent.displayStatus, 'Cut from Maintenance');
       expect(rent.amountPaid, 0.0);
       expect(rent.maintenanceDeduction, 7000.0);
+    });
+
+    test('parsePeriodDate sorts mixed rent periods in chronological ascending order', () {
+      final raw = [
+        'September 2026',
+        'October 2026',
+        'November 2026',
+        'August 2026',
+        '12 Jun 2026',
+        '01 Jul 2026',
+      ];
+      final fallback = DateTime(2026, 1, 1);
+      final sorted = [...raw]
+        ..sort((a, b) =>
+            parsePeriodDate(a, fallback).compareTo(parsePeriodDate(b, fallback)));
+      expect(sorted, [
+        '12 Jun 2026',
+        '01 Jul 2026',
+        'August 2026',
+        'September 2026',
+        'October 2026',
+        'November 2026',
+      ]);
     });
   });
 }

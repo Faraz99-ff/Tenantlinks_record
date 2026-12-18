@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -11,17 +13,18 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Hive.initFlutter();
-
-  await Hive.openBox("houses");
-  await Supabase.initialize(
-    url: 'https://nnthmwkfdecmtixermjo.supabase.co',
-    anonKey: 'sb_publishable_nI47vU2oCLdld5kZx4K9XA_mawF7FDs',
-  );
-
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(const MyApp());
+
+  // Initialize auxiliary local/remote clients after first frame so native splash clears quickly.
+  unawaited(Hive.initFlutter().then((_) => Hive.openBox("houses")));
+  unawaited(
+    Supabase.initialize(
+      url: 'https://nnthmwkfdecmtixermjo.supabase.co',
+      anonKey: 'sb_publishable_nI47vU2oCLdld5kZx4K9XA_mawF7FDs',
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {

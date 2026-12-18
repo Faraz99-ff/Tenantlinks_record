@@ -147,7 +147,11 @@ class _RentScreenState extends State<RentScreen> {
           TextButton.icon(
             onPressed: () {
               Navigator.pop(dialogContext);
-              RentReceiptPdf.printReceipt(tenant: widget.tenant, payment: rent);
+              RentReceiptPdf.printReceipt(
+                tenant: widget.tenant,
+                payment: rent,
+                context: context,
+              );
             },
             icon: const Icon(Icons.print_rounded, size: 18),
             label: const Text('Print'),
@@ -238,6 +242,7 @@ class _RentScreenState extends State<RentScreen> {
     await RentReceiptPdf.printAllReceipts(
       tenant: widget.tenant,
       payments: rents,
+      context: context,
     );
   }
 
@@ -267,7 +272,6 @@ class _RentScreenState extends State<RentScreen> {
                 .collection('tenant')
                 .doc(widget.tenant.id)
                 .collection('monthlyRent')
-                .orderBy('createdAt', descending: true)
                 .snapshots(),
             builder: (context, rentSnapshot) {
               if (rentSnapshot.connectionState == ConnectionState.waiting &&
@@ -284,7 +288,21 @@ class _RentScreenState extends State<RentScreen> {
                       ),
                     ),
                   )
-                  .toList();
+                  .toList()
+                ..sort((a, b) {
+                  final da = parsePeriodDate(
+                    a.payment.month,
+                    a.payment.createdAt,
+                  );
+                  final db = parsePeriodDate(
+                    b.payment.month,
+                    b.payment.createdAt,
+                  );
+                  final cmp = da.compareTo(db);
+                  return cmp != 0
+                      ? cmp
+                      : a.payment.createdAt.compareTo(b.payment.createdAt);
+                });
               final monthlyRent = rentEntries.map((e) => e.payment).toList();
 
               double totalPaidAllTime = 0;
@@ -558,6 +576,7 @@ class _RentScreenState extends State<RentScreen> {
                                                 RentReceiptPdf.printReceipt(
                                                   tenant: widget.tenant,
                                                   payment: rent,
+                                                  context: context,
                                                 ),
                                           ),
                                           const SizedBox(height: 4),

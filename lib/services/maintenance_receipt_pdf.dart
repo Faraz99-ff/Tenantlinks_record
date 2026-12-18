@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' show BuildContext;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -8,26 +9,67 @@ import 'package:printing/printing.dart';
 
 import '../models/AddMaintenancescreen/AddMaintenancescreen.dart';
 import '../models/tenantdetails.dart';
+import '../widgets/app_ui.dart';
 
 /// Generates official TenantLink Maintenance Work vouchers & complete reports.
 class MaintenanceReceiptPdf {
   static Future<Uint8List?> _loadLogoBytes() async {
     try {
-      final data = await rootBundle.load('assets/icon/icon.png');
+      final data = await rootBundle.load('assets/icon/splash_logo.png');
       return data.buffer.asUint8List();
     } catch (_) {
-      return null;
+      try {
+        final data = await rootBundle.load('assets/icon/icon.png');
+        return data.buffer.asUint8List();
+      } catch (_) {
+        return null;
+      }
     }
   }
 
   static Future<void> printSingleWork({
     required PropertyFormModel tenant,
     required WorkMaintenanceModel work,
+    BuildContext? context,
   }) async {
-    await printCompleteReport(tenant: tenant, works: [work], singleMode: true);
+    await printCompleteReport(
+      tenant: tenant,
+      works: [work],
+      singleMode: true,
+      context: context,
+    );
   }
 
   static Future<void> printCompleteReport({
+    required PropertyFormModel tenant,
+    required List<WorkMaintenanceModel> works,
+    bool singleMode = false,
+    BuildContext? context,
+  }) async {
+    final Uint8List? bytes;
+    if (context != null && context.mounted) {
+      bytes = await runWithLoadingDialog<Uint8List>(
+        context,
+        title: 'Preparing Work Report...',
+        subtitle: 'Formatting vouchers & generating official PDF',
+        task: () => buildCompleteReportBytes(
+          tenant: tenant,
+          works: works,
+          singleMode: singleMode,
+        ),
+      );
+    } else {
+      bytes = await buildCompleteReportBytes(
+        tenant: tenant,
+        works: works,
+        singleMode: singleMode,
+      );
+    }
+    if (bytes == null) return;
+    await Printing.layoutPdf(onLayout: (_) async => bytes!);
+  }
+
+  static Future<Uint8List> buildCompleteReportBytes({
     required PropertyFormModel tenant,
     required List<WorkMaintenanceModel> works,
     bool singleMode = false,
@@ -268,7 +310,7 @@ class MaintenanceReceiptPdf {
       ),
     );
 
-    await Printing.layoutPdf(onLayout: (_) async => pdf.save());
+    return pdf.save();
   }
 
   static pw.Widget _th(String text, {pw.TextAlign align = pw.TextAlign.left}) {

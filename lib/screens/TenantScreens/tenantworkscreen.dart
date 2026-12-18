@@ -90,7 +90,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                     ),
                   )
                   .toList()
-                ..sort((a, b) => b.work.date.compareTo(a.work.date));
+                ..sort((a, b) => a.work.date.compareTo(b.work.date));
 
           final allWorks = workEntries.map((e) => e.work).toList();
 
@@ -197,6 +197,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                           : () => MaintenanceReceiptPdf.printCompleteReport(
                               tenant: widget.tenant,
                               works: allWorks,
+                              context: context,
                             ),
                       icon: const Icon(
                         Icons.print_rounded,
@@ -457,6 +458,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                                             MaintenanceReceiptPdf.printSingleWork(
                                               tenant: widget.tenant,
                                               work: item,
+                                              context: context,
                                             ),
                                       ),
                                       IconButton(
@@ -540,6 +542,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                               : () => MaintenanceReceiptPdf.printCompleteReport(
                                   tenant: widget.tenant,
                                   works: allWorks,
+                                  context: context,
                                 ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.primary,
@@ -697,6 +700,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
               MaintenanceReceiptPdf.printSingleWork(
                 tenant: widget.tenant,
                 work: item,
+                context: context,
               );
             },
             icon: const Icon(Icons.print_rounded, size: 18),

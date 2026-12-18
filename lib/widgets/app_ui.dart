@@ -856,6 +856,74 @@ class AppPageRoute<T> extends PageRouteBuilder<T> {
       );
 }
 
+/// Runs an async task (e.g. fetching receipt images & building PDF) while showing
+/// a sleek non-blocking shimmer loading dialog, closing cleanly before return.
+Future<T?> runWithLoadingDialog<T>(
+  BuildContext context, {
+  required Future<T> Function() task,
+  String title = 'Preparing Official Receipt...',
+  String subtitle = 'Loading details & generating PDF document',
+}) async {
+  if (!context.mounted) return await task();
+
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        backgroundColor: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AppLogo(size: 54, compact: true),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const AppSkeletonBox(width: 180, height: 10),
+              const SizedBox(height: 6),
+              const AppSkeletonBox(width: 120, height: 8),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  try {
+    return await task();
+  } catch (e) {
+    if (context.mounted) {
+      AppSnackBar.showError(context, 'Unable to prepare PDF: $e');
+    }
+    return null;
+  } finally {
+    if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+}
+
 /// Consistent section header with optional trailing action widget.
 class SectionHeader extends StatelessWidget {
   final String title;

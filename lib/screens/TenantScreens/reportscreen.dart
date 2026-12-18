@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../models/addrentmodel/addrentmodel.dart';
 import '../../models/tenantdetails.dart';
+import '../../services/firestore_helper.dart';
 import '../../services/rent_receipt_pdf.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_ui.dart';
@@ -46,7 +47,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     PropertyFormModel tenant, {
     PaymentModel? payment,
   }) async {
-    await RentReceiptPdf.printReceipt(tenant: tenant, payment: payment);
+    await RentReceiptPdf.printReceipt(
+      tenant: tenant,
+      payment: payment,
+      context: context,
+    );
   }
 
   // --- Dynamic Bottom Sheet Panel for Month-by-Month Records ---
@@ -121,7 +126,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       .collection("tenant")
                       .doc(tenant.id)
                       .collection("monthlyRent")
-                      .orderBy("month", descending: true)
                       .snapshots(),
                   builder: (context, rentSnapshot) {
                     if (rentSnapshot.connectionState ==
@@ -158,7 +162,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             e.data() as Map<String, dynamic>,
                           ),
                         )
-                        .toList();
+                        .toList()
+                      ..sort((a, b) {
+                        final da = parsePeriodDate(a.month, a.createdAt);
+                        final db = parsePeriodDate(b.month, b.createdAt);
+                        final cmp = da.compareTo(db);
+                        return cmp != 0
+                            ? cmp
+                            : a.createdAt.compareTo(b.createdAt);
+                      });
 
                     return ListView.separated(
                       padding: const EdgeInsets.all(16),

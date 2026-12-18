@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' show BuildContext;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -9,16 +10,22 @@ import 'package:printing/printing.dart';
 
 import '../models/addrentmodel/addrentmodel.dart';
 import '../models/tenantdetails.dart';
+import '../widgets/app_ui.dart';
 
 /// Generates official TenantLink Rent Payment Receipts matching the
 /// standardized receipt layout across Reports and Tenant Rent screens.
 class RentReceiptPdf {
   static Future<Uint8List?> _loadLogoBytes() async {
     try {
-      final data = await rootBundle.load('assets/icon/icon.png');
+      final data = await rootBundle.load('assets/icon/splash_logo.png');
       return data.buffer.asUint8List();
     } catch (_) {
-      return null;
+      try {
+        final data = await rootBundle.load('assets/icon/icon.png');
+        return data.buffer.asUint8List();
+      } catch (_) {
+        return null;
+      }
     }
   }
   static Future<Uint8List?> _fetchImageBytes(String? url) async {
@@ -57,16 +64,17 @@ class RentReceiptPdf {
   static Future<void> printReceipt({
     required PropertyFormModel tenant,
     PaymentModel? payment,
+    BuildContext? context,
   }) async {
     await printAllReceipts(
       tenant: tenant,
       payments: payment != null ? [payment] : [],
+      context: context,
     );
   }
 
-  /// Prints one official receipt page per entry in [payments] (or a summary
-  /// receipt using [tenant] fields if [payments] is empty).
-  static Future<void> printAllReceipts({
+  /// Builds PDF bytes for [payments] (or summary receipt if empty).
+  static Future<Uint8List> buildReceiptsBytes({
     required PropertyFormModel tenant,
     required List<PaymentModel> payments,
   }) async {
@@ -92,7 +100,29 @@ class RentReceiptPdf {
       );
     }
 
-    await Printing.layoutPdf(onLayout: (_) async => pdf.save());
+    return pdf.save();
+  }
+
+  /// Prints one official receipt page per entry in [payments] (or a summary
+  /// receipt using [tenant] fields if [payments] is empty).
+  static Future<void> printAllReceipts({
+    required PropertyFormModel tenant,
+    required List<PaymentModel> payments,
+    BuildContext? context,
+  }) async {
+    final Uint8List? bytes;
+    if (context != null && context.mounted) {
+      bytes = await runWithLoadingDialog<Uint8List>(
+        context,
+        title: 'Preparing Rent Receipt...',
+        subtitle: 'Loading tenant photo & generating official PDF',
+        task: () => buildReceiptsBytes(tenant: tenant, payments: payments),
+      );
+    } else {
+      bytes = await buildReceiptsBytes(tenant: tenant, payments: payments);
+    }
+    if (bytes == null) return;
+    await Printing.layoutPdf(onLayout: (_) async => bytes!);
   }
 
   static pw.Widget _buildReceiptPage({

@@ -60,11 +60,11 @@ flutter_launcher_icons:
     image_path: "assets/icon/icon.png"
 flutter_native_splash:
   color: "#ffffff"
-  image: "assets/icon/icon.png"
+  image: "assets/icon/splash_logo.png"
   fullscreen: true
 
   android_12:
-    image: "assets/icon/icon.png"
+    image: "assets/icon/splash_logo.png"
     color: "#ffffff"
 
 flutter:
