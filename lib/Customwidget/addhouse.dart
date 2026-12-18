@@ -265,14 +265,7 @@ class _AddHouseDialogState extends State<AddHouseDialog> {
         ElevatedButton(
           onPressed: isLoading ? null : saveHouse,
           child: isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
+              ? const AppInlineSkeletonPulse(width: 78, height: 14)
               : Text(_isEditing ? 'Update Property' : 'Save Property'),
         ),
       ],

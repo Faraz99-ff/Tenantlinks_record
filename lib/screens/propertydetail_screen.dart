@@ -186,11 +186,10 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
               stream: getPortionsStream(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: CircularProgressIndicator(),
-                    ),
+                  return const AppListSkeleton(
+                    itemCount: 4,
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
                   );
                 }
                 if (snapshot.hasError) {

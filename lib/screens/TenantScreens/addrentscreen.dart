@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../../models/AddMaintenancescreen/AddMaintenancescreen.dart';
 import '../../models/addrentmodel/addrentmodel.dart';
 import '../../models/tenantdetails.dart';
 import '../../services/cloudinary_service.dart';
@@ -56,6 +57,8 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
   String? _existingProofUrl;
   bool _removeExistingProof = false;
   bool _isSaving = false;
+  List<WorkMaintenanceModel> _tenantWorks = [];
+  bool _loadingWorks = true;
 
   bool get _isEditing =>
       widget.existingPayment != null && widget.existingDocId != null;
@@ -84,11 +87,18 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
         'Advance',
         'Bank Transfer',
         'Cheque',
+        'Maintenance Adjustment',
       ];
       _paymentMethod = methods.contains(existing.method)
           ? existing.method
           : 'Cash';
-      const statuses = ['Paid', 'Partial', 'Unpaid', 'Leave'];
+      const statuses = [
+        'Paid',
+        'Cut from Maintenance',
+        'Partial',
+        'Unpaid',
+        'Leave',
+      ];
       _rentStatus = statuses.contains(existing.displayStatus)
           ? existing.displayStatus
           : 'Paid';
@@ -98,6 +108,51 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
       _dateController.text = DateFormat('dd MMM yyyy').format(DateTime.now());
       _monthController.text = DateFormat('MMMM yyyy').format(DateTime.now());
     }
+    _loadTenantWorks();
+  }
+
+  Future<void> _loadTenantWorks() async {
+    try {
+      final houseId = await resolveTenantHouseId(widget.tenant);
+      if (houseId == null || widget.tenant.id == null) {
+        if (mounted) setState(() => _loadingWorks = false);
+        return;
+      }
+      final snap = await FirebaseFirestore.instance
+          .collection('houses')
+          .doc(houseId)
+          .collection('tenant')
+          .doc(widget.tenant.id)
+          .collection('maintenancework')
+          .get();
+      final list = snap.docs
+          .map((d) => WorkMaintenanceModel.fromJson(d.data()))
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+      if (mounted) {
+        setState(() {
+          _tenantWorks = list;
+          _loadingWorks = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingWorks = false);
+    }
+  }
+
+  void _applyWorkCut(double cutAmount, String reason, {bool zeroCash = false}) {
+    final net = zeroCash
+        ? 0.0
+        : (_rentAmount - cutAmount - _advanceDeduction)
+              .clamp(0.0, _rentAmount);
+    setState(() {
+      _maintenanceDeductionController.text = cutAmount.toInt().toString();
+      _deductionReasonController.text = reason;
+      _paidAmountController.text = net.toInt().toString();
+      if (cutAmount > 0 && (net == 0 || zeroCash)) {
+        _rentStatus = 'Cut from Maintenance';
+      }
+    });
   }
 
   @override
@@ -349,6 +404,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                         "Advance",
                         "Bank Transfer",
                         "Cheque",
+                        "Maintenance Adjustment",
                       ],
                       onChanged: (val) => setState(() => _paymentMethod = val!),
                     ),
@@ -356,8 +412,30 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                     _buildLabel("Status"),
                     _buildDropdown(
                       value: _rentStatus,
-                      items: ["Paid", "Partial", "Unpaid", "Leave"],
-                      onChanged: (val) => setState(() => _rentStatus = val!),
+                      items: [
+                        "Paid",
+                        "Cut from Maintenance",
+                        "Partial",
+                        "Unpaid",
+                        "Leave",
+                      ],
+                      onChanged: (val) {
+                        if (val == null) return;
+                        setState(() {
+                          _rentStatus = val;
+                          if (val == 'Cut from Maintenance') {
+                            final net = (_rentAmount -
+                                    _maintenanceDeduction -
+                                    _advanceDeduction)
+                                .clamp(0.0, _rentAmount);
+                            _paidAmountController.text =
+                                (_maintenanceDeduction >= _rentAmount
+                                        ? 0
+                                        : net.toInt())
+                                    .toString();
+                          }
+                        });
+                      },
                     ),
 
                     _buildLabel("Transaction ID (Optional)"),
@@ -384,6 +462,98 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_loadingWorks)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 10),
+                        child: AppSkeletonBox(
+                          width: double.infinity,
+                          height: 44,
+                        ),
+                      )
+                    else if (_tenantWorks.isNotEmpty) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Tap Work to Deduct from Rent:',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                ),
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () {
+                                    final totalWork = _tenantWorks.fold<double>(
+                                      0,
+                                      (acc, w) => acc + w.amount,
+                                    );
+                                    final titles = _tenantWorks
+                                        .map((w) => w.workTitle)
+                                        .take(3)
+                                        .join(', ');
+                                    _applyWorkCut(totalWork, titles);
+                                  },
+                                  child: const Text(
+                                    'Apply All',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _tenantWorks.take(6).map((w) {
+                                return ActionChip(
+                                  label: Text(
+                                    '${w.workTitle} • Rs.${w.amount.toInt()} (${w.paidBy})',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                  backgroundColor: Colors.white,
+                                  side: BorderSide(
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                  ),
+                                  onPressed: () => _applyWorkCut(
+                                    w.amount,
+                                    '${w.workTitle} (${w.paidBy})',
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     _buildLabel("Maintenance Deduction (Rs.)"),
                     _buildTextField(
                       controller: _maintenanceDeductionController,
@@ -391,6 +561,45 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setState(() {}),
                     ),
+                    if (_maintenanceDeduction > 0) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Net Cash After Cut: Rs. ${(_rentAmount - _maintenanceDeduction - _advanceDeduction).clamp(0, _rentAmount).toInt()}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _paidAmountController.text = '0';
+                                _rentStatus = 'Cut from Maintenance';
+                              });
+                            },
+                            child: const Text(
+                              'Set Rs. 0 (Cut from Maint)',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     _buildLabel("Deduction Reason (Optional)"),
                     _buildTextField(
                       controller: _deductionReasonController,
@@ -601,14 +810,7 @@ class _AddRentPaymentScreenState extends State<AddRentPaymentScreen> {
           ),
           onPressed: _isSaving ? null : _savePayment,
           child: _isSaving
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
+              ? const AppInlineSkeletonPulse(width: 72, height: 14)
               : Text(
                   _isEditing ? "Update Payment" : "Save Payment",
                   style: const TextStyle(

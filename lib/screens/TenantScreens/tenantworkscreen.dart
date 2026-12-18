@@ -49,7 +49,10 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: AppListSkeleton(itemCount: 4, hasAvatar: false),
+      );
     }
 
     if (houseId == null) {
@@ -73,7 +76,7 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
             .snapshots(),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppListSkeleton(itemCount: 4, hasAvatar: false);
           }
 
           final workEntries =
@@ -373,6 +376,31 @@ class _WorkHistoryScreenState extends State<WorkHistoryScreen> {
                                         color: AppColors.textMuted,
                                       ),
                                     ),
+                                    if (item.deductFromRent) ...[
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFCCFBF1),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          item.deductedMonth != null
+                                              ? 'Cut from Rent (${item.deductedMonth})'
+                                              : 'Cut from Rent',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF0F766E),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

@@ -53,7 +53,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppListSkeleton(itemCount: 5, hasAvatar: false);
           }
           if (snapshot.hasError) {
             return const EmptyStateView(

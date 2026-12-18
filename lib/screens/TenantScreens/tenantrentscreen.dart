@@ -126,10 +126,7 @@ class _RentScreenState extends State<RentScreen> {
           TextButton.icon(
             onPressed: () {
               Navigator.pop(dialogContext);
-              RentReceiptPdf.printReceipt(
-                tenant: widget.tenant,
-                payment: rent,
-              );
+              RentReceiptPdf.printReceipt(tenant: widget.tenant, payment: rent);
             },
             icon: const Icon(Icons.print_rounded, size: 18),
             label: const Text('Print'),
@@ -231,7 +228,7 @@ class _RentScreenState extends State<RentScreen> {
         future: resolveTenantHouseId(widget.tenant),
         builder: (context, houseSnapshot) {
           if (houseSnapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppListSkeleton(itemCount: 4, hasAvatar: false);
           }
 
           final houseId = houseSnapshot.data;
@@ -254,7 +251,7 @@ class _RentScreenState extends State<RentScreen> {
             builder: (context, rentSnapshot) {
               if (rentSnapshot.connectionState == ConnectionState.waiting &&
                   !rentSnapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const AppListSkeleton(itemCount: 4, hasAvatar: false);
               }
 
               final rentEntries = (rentSnapshot.data?.docs ?? [])
@@ -363,7 +360,10 @@ class _RentScreenState extends State<RentScreen> {
                                         ),
                                       ),
                                     ),
-                                    icon: const Icon(Icons.add_rounded, size: 18),
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 18,
+                                    ),
                                     label: const Text('Add'),
                                   ),
                                 ],
@@ -599,11 +599,7 @@ class _RentScreenState extends State<RentScreen> {
       ),
       child: Text(
         text,
-        style: TextStyle(
-          color: fg,
-          fontWeight: FontWeight.w600,
-          fontSize: 11,
-        ),
+        style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 11),
       ),
     );
   }

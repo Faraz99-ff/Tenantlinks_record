@@ -139,5 +139,39 @@ void main() {
         'https://res.cloudinary.com/dy98aous8/image/upload/test.jpg',
       );
     });
+
+    test('WorkMaintenanceModel and PaymentModel support Cut from Maintenance flow', () {
+      final work = WorkMaintenanceModel.fromJson({
+        'id': 'w2',
+        'tenantName': 'Asad Jamal',
+        'propertyName': 'Faraz Property',
+        'workTitle': 'Plumbing Repair',
+        'amount': 7000,
+        'date': '2026-12-18T10:00:00.000',
+        'paidBy': 'Owner',
+        'category': 'Plumbing',
+        'deductFromRent': true,
+        'deductedMonth': 'December 2026',
+      });
+      expect(work.deductFromRent, true);
+      expect(work.deductedMonth, 'December 2026');
+
+      final rent = PaymentModel.fromJson({
+        'id': 'r2',
+        'month': 'December 2026',
+        'amountPaid': 0,
+        'date': '18 Dec 2026',
+        'method': 'Maintenance Adjustment',
+        'notes': 'Auto-deducted from Plumbing Repair',
+        'createdAt': '2026-12-18T10:00:00.000',
+        'status': 'Cut from Maintenance',
+        'totalMonthlyRent': 7000,
+        'maintenanceDeduction': 7000,
+        'deductionReason': 'Plumbing Repair (Owner: Rs. 7000)',
+      });
+      expect(rent.displayStatus, 'Cut from Maintenance');
+      expect(rent.amountPaid, 0.0);
+      expect(rent.maintenanceDeduction, 7000.0);
+    });
   });
 }

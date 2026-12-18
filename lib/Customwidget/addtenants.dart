@@ -274,7 +274,14 @@ class _AddtenantState extends State<Addtenant> {
             _buildDropdownField(
               "Status",
               "Status",
-              ["Paid", "Unpaid", "Partial", "Pending", "Leave"],
+              [
+                "Paid",
+                "Cut from Maintenance",
+                "Unpaid",
+                "Partial",
+                "Pending",
+                "Leave",
+              ],
               status, // This is the variable being watched
               (val) {
                 setState(() {
@@ -315,14 +322,7 @@ class _AddtenantState extends State<Addtenant> {
                       ),
                     ),
                     child: _isSaving
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
+                        ? const AppInlineSkeletonPulse(width: 72, height: 14)
                         : const Text(
                             "Save Tenant",
                             style: TextStyle(fontSize: 16, color: Colors.white),

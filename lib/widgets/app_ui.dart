@@ -163,6 +163,11 @@ class StatusBadge extends StatelessWidget {
     if (normalized == 'paid') {
       fg = AppColors.success;
       bg = AppColors.successBg;
+    } else if (normalized == 'cut from maintenance' ||
+        normalized == 'maint cut' ||
+        normalized == 'maintenance cut') {
+      fg = const Color(0xFF0F766E);
+      bg = const Color(0xFFCCFBF1);
     } else if (normalized == 'partial') {
       fg = AppColors.info;
       bg = AppColors.infoBg;
@@ -419,16 +424,10 @@ class AppNetworkImage extends StatelessWidget {
         fit: fit,
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
-          return Container(
+          return AppSkeletonBox(
             width: width,
-            height: height,
-            color: AppColors.neutralBg,
-            alignment: Alignment.center,
-            child: const SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            height: height ?? 140,
+            borderRadius: borderRadius ?? BorderRadius.circular(10),
           );
         },
         errorBuilder: (_, __, ___) => _buildFallback(
@@ -438,6 +437,289 @@ class AppNetworkImage extends StatelessWidget {
           bgColor: AppColors.warningBg,
           showClearAction: true,
         ),
+      ),
+    );
+  }
+}
+
+/// Animated shimmer skeleton placeholder box/circle used across loading states.
+class AppSkeletonBox extends StatefulWidget {
+  final double? width;
+  final double height;
+  final BorderRadius? borderRadius;
+  final bool isCircle;
+  final Color? baseColor;
+  final Color? highlightColor;
+
+  const AppSkeletonBox({
+    super.key,
+    this.width,
+    required this.height,
+    this.borderRadius,
+    this.isCircle = false,
+    this.baseColor,
+    this.highlightColor,
+  });
+
+  @override
+  State<AppSkeletonBox> createState() => _AppSkeletonBoxState();
+}
+
+class _AppSkeletonBoxState extends State<AppSkeletonBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1350),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.baseColor ?? const Color(0xFFE3EAF3);
+    final highlight = widget.highlightColor ?? const Color(0xFFF3F6FB);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final slide = _controller.value * 2.4 - 1.2;
+        return Container(
+          width: widget.isCircle ? widget.height : widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
+            borderRadius: widget.isCircle
+                ? null
+                : (widget.borderRadius ?? BorderRadius.circular(10)),
+            gradient: LinearGradient(
+              begin: Alignment(slide - 0.7, -0.2),
+              end: Alignment(slide + 0.7, 0.2),
+              colors: [base, highlight, base],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Sleek shimmer skeleton bar for inline action buttons & overlays.
+class AppInlineSkeletonPulse extends StatelessWidget {
+  final double width;
+  final double height;
+  final Color? baseColor;
+  final Color? highlightColor;
+
+  const AppInlineSkeletonPulse({
+    super.key,
+    this.width = 64,
+    this.height = 12,
+    this.baseColor,
+    this.highlightColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSkeletonBox(
+      width: width,
+      height: height,
+      borderRadius: BorderRadius.circular(height),
+      baseColor: baseColor ?? Colors.white.withValues(alpha: 0.35),
+      highlightColor: highlightColor ?? Colors.white.withValues(alpha: 0.75),
+    );
+  }
+}
+
+/// Skeleton list mimicking Tenant, Property, Payment, Work, or Notification cards.
+class AppListSkeleton extends StatelessWidget {
+  final int itemCount;
+  final bool hasAvatar;
+  final bool shrinkWrap;
+  final EdgeInsetsGeometry padding;
+
+  const AppListSkeleton({
+    super.key,
+    this.itemCount = 5,
+    this.hasAvatar = true,
+    this.shrinkWrap = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 20),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      padding: padding,
+      itemCount: itemCount,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (_, __) => AppCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            if (hasAvatar) ...[
+              const AppSkeletonBox(height: 46, isCircle: true),
+              const SizedBox(width: 12),
+            ],
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppSkeletonBox(width: 145, height: 14),
+                  SizedBox(height: 8),
+                  AppSkeletonBox(width: 210, height: 11),
+                  SizedBox(height: 8),
+                  AppSkeletonBox(width: 90, height: 10),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            AppSkeletonBox(
+              width: 58,
+              height: 22,
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Two-column shimmer skeleton grid for Media Gallery & folder cards.
+class AppGridSkeleton extends StatelessWidget {
+  final int itemCount;
+  final double childAspectRatio;
+
+  const AppGridSkeleton({
+    super.key,
+    this.itemCount = 6,
+    this.childAspectRatio = 0.82,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: childAspectRatio,
+      ),
+      itemCount: itemCount,
+      itemBuilder: (_, __) => AppCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: AppSkeletonBox(
+                width: double.infinity,
+                height: 120,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(15),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppSkeletonBox(width: 96, height: 12),
+                  SizedBox(height: 6),
+                  AppSkeletonBox(width: 68, height: 10),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dashboard shimmer skeleton mimicking Header, KPI cards, Summary card & List.
+class AppDashboardSkeleton extends StatelessWidget {
+  const AppDashboardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              AppSkeletonBox(height: 46, width: 46),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppSkeletonBox(width: 95, height: 12),
+                    SizedBox(height: 6),
+                    AppSkeletonBox(width: 150, height: 20),
+                  ],
+                ),
+              ),
+              AppSkeletonBox(height: 36, isCircle: true),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: List.generate(
+              3,
+              (i) => Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i < 2 ? 10 : 0),
+                  child: AppSkeletonBox(
+                    height: 98,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: List.generate(
+              3,
+              (i) => Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i < 2 ? 10 : 0),
+                  child: AppSkeletonBox(
+                    height: 98,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          AppSkeletonBox(
+            width: double.infinity,
+            height: 168,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          const SizedBox(height: 16),
+          const AppListSkeleton(
+            itemCount: 3,
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+          ),
+        ],
       ),
     );
   }

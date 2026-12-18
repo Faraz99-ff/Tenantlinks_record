@@ -62,6 +62,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }
 
+                    if ((houseSnapshot.connectionState ==
+                                ConnectionState.waiting &&
+                            !houseSnapshot.hasData) ||
+                        (tenantSnapshot.connectionState ==
+                                ConnectionState.waiting &&
+                            !tenantSnapshot.hasData)) {
+                      return const AppDashboardSkeleton();
+                    }
+
                     final houseDocs = houseSnapshot.data?.docs ?? [];
                     final tenantDocs = tenantSnapshot.data?.docs ?? [];
                     final rentDocs = rentSnapshot.data?.docs ?? [];
@@ -523,6 +532,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final tenant = item.tenant;
     final payment = item.latestPayment;
     final double paid = payment?.amountPaid ?? tenant.monthlyAmount;
+    final double maintDed = payment?.maintenanceDeduction ?? 0.0;
     final double total = payment?.totalMonthlyRent ?? tenant.monthlyAmount;
     final double remainingAdv =
         payment?.remainingAdvance ?? tenant.advanceAmount;
@@ -573,26 +583,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.35),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          paidBadgeText,
+                          style: const TextStyle(
+                            color: AppColors.primaryDark,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      paidBadgeText,
-                      style: const TextStyle(
-                        color: AppColors.primaryDark,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                      if (maintDed > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCCFBF1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFF5EEAD4),
+                            ),
+                          ),
+                          child: Text(
+                            'Maint. Cut: Rs. ${maintDed.toInt()}',
+                            style: const TextStyle(
+                              color: Color(0xFF0F766E),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   if (remainingAdv > 0) ...[
                     const SizedBox(height: 5),

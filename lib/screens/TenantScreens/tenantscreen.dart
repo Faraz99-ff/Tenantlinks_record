@@ -123,7 +123,7 @@ class _TenantsScreenState extends State<TenantsScreen> {
               builder: (context, rentSnapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const AppListSkeleton(itemCount: 5);
                 }
                 if (snapshot.hasError) {
                   return const EmptyStateView(
@@ -171,7 +171,9 @@ class _TenantsScreenState extends State<TenantsScreen> {
 
                 double totalRent = 0;
                 double totalReceived = 0;
+                double totalSettled = 0;
                 int paidCount = 0;
+                int maintCutCount = 0;
                 int unpaidCount = 0;
                 int partialCount = 0;
 
@@ -187,13 +189,18 @@ class _TenantsScreenState extends State<TenantsScreen> {
                             : (t.status.toLowerCase() == 'partial'
                                   ? t.monthlyAmount / 2
                                   : 0.0));
+                  final maintDed = p?.maintenanceDeduction ?? 0.0;
+                  final advDed = p?.advanceDeduction ?? 0.0;
                   totalReceived += paid;
+                  totalSettled += paid + maintDed + advDed;
 
                   final effStatus = (p?.displayStatus ?? t.status)
                       .trim()
                       .toLowerCase();
                   if (effStatus == 'paid') {
                     paidCount++;
+                  } else if (effStatus == 'cut from maintenance') {
+                    maintCutCount++;
                   } else if (effStatus == 'partial') {
                     partialCount++;
                   } else if (effStatus == 'unpaid' || effStatus == 'pending') {
@@ -201,11 +208,11 @@ class _TenantsScreenState extends State<TenantsScreen> {
                   }
                 }
 
-                final double totalPending = (totalRent - totalReceived) < 0
+                final double totalPending = (totalRent - totalSettled) < 0
                     ? 0
-                    : (totalRent - totalReceived);
+                    : (totalRent - totalSettled);
                 final double receivedPct = totalRent > 0
-                    ? (totalReceived / totalRent).clamp(0.0, 1.0)
+                    ? (totalSettled / totalRent).clamp(0.0, 1.0)
                     : 0.0;
 
                 final q = searchController.text.trim().toLowerCase();
@@ -218,6 +225,8 @@ class _TenantsScreenState extends State<TenantsScreen> {
                       _showArchive ||
                       _selectedFilter == 'All' ||
                       effStatus == _selectedFilter.toLowerCase() ||
+                      (_selectedFilter == 'Cut from Maint' &&
+                          effStatus == 'cut from maintenance') ||
                       (_selectedFilter == 'Unpaid' && effStatus == 'pending');
 
                   final matchesQuery =
@@ -666,6 +675,11 @@ class _TenantsScreenState extends State<TenantsScreen> {
                                 'Paid',
                                 Icons.check_circle_rounded,
                                 paidCount,
+                              ),
+                              _buildFilterChip(
+                                'Cut from Maint',
+                                Icons.build_circle_outlined,
+                                maintCutCount,
                               ),
                               _buildFilterChip(
                                 'Unpaid',

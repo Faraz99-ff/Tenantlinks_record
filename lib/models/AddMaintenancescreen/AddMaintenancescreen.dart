@@ -14,6 +14,9 @@ class WorkMaintenanceModel {
   final String? notes;
   final String? attachmentName;
   final String? receiptUrl;
+  @JsonKey(defaultValue: false)
+  final bool deductFromRent;
+  final String? deductedMonth;
 
   WorkMaintenanceModel({
     this.id,
@@ -27,6 +30,8 @@ class WorkMaintenanceModel {
     this.notes,
     this.attachmentName,
     this.receiptUrl,
+    this.deductFromRent = false,
+    this.deductedMonth,
   });
   factory WorkMaintenanceModel.fromJson(Map<String, dynamic> json) =>
       _$WorkMaintenanceModelFromJson(json);

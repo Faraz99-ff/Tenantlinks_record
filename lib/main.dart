@@ -57,14 +57,9 @@ class AuthWrapper extends StatelessWidget {
                 children: [
                   AppLogo(size: 112),
                   SizedBox(height: 20),
-                  SizedBox(
-                    width: 26,
-                    height: 26,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.6,
-                      color: AppColors.primary,
-                    ),
-                  ),
+                  AppSkeletonBox(width: 150, height: 10),
+                  SizedBox(height: 8),
+                  AppSkeletonBox(width: 96, height: 8),
                 ],
               ),
             ),

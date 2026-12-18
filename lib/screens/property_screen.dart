@@ -169,11 +169,10 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
 
                   if (snapshot.connectionState == ConnectionState.waiting &&
                       !snapshot.hasData)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(32),
-                        child: CircularProgressIndicator(),
-                      ),
+                    const AppListSkeleton(
+                      itemCount: 3,
+                      shrinkWrap: true,
+                      padding: EdgeInsets.zero,
                     )
                   else if (snapshot.hasError)
                     EmptyStateView(

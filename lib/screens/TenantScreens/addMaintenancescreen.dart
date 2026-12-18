@@ -4,8 +4,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import '../../models/AddMaintenancescreen/AddMaintenancescreen.dart';
+import '../../models/addrentmodel/addrentmodel.dart';
 import '../../models/tenantdetails.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/firestore_helper.dart';
@@ -36,6 +38,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _dateController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
+  final TextEditingController _deductMonthController = TextEditingController();
 
   String paidBy = 'Owner';
   String? attachedFileName;
@@ -44,6 +47,8 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
   bool _removeExistingReceipt = false;
   String selectedCategory = 'Electrical';
   DateTime selectedDate = DateTime.now();
+  bool _deductFromRent = true;
+  bool _noCashPaidCutFromMaint = true;
   bool _isLoading = false;
 
   bool get _isEditing =>
@@ -76,6 +81,11 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       selectedDate = existing.date;
       attachedFileName = existing.attachmentName;
       _existingReceiptUrl = existing.receiptUrl;
+      _deductFromRent = existing.deductFromRent;
+      _deductMonthController.text =
+          existing.deductedMonth ?? DateFormat('MMMM yyyy').format(existing.date);
+    } else {
+      _deductMonthController.text = DateFormat('MMMM yyyy').format(selectedDate);
     }
     _dateController.text =
         "${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.year}";
@@ -88,6 +98,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
     _amountController.dispose();
     _dateController.dispose();
     _notesController.dispose();
+    _deductMonthController.dispose();
     super.dispose();
   }
 
@@ -178,6 +189,10 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       final docRef = _isEditing
           ? colRef.doc(widget.existingDocId)
           : colRef.doc();
+      final targetMonth = _deductMonthController.text.trim().isNotEmpty
+          ? _deductMonthController.text.trim()
+          : DateFormat('MMMM yyyy').format(selectedDate);
+
       final maintenanceRecord = WorkMaintenanceModel(
         id: docRef.id,
         tenantName: widget.tenant.fullName,
@@ -192,10 +207,121 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
             : _notesController.text.trim(),
         attachmentName: _removeExistingReceipt ? null : attachedFileName,
         receiptUrl: receiptUrl,
+        deductFromRent: _deductFromRent,
+        deductedMonth: _deductFromRent ? targetMonth : null,
       );
 
       // Step 2: Push into the resolved subcollection path
       await docRef.set(maintenanceRecord.toJson());
+
+      // Step 3: Automatically deduct from monthly rent & create/update printable receipt entry
+      final alreadyLinkedOnEdit =
+          _isEditing && (widget.existingWork?.deductFromRent ?? false);
+      if (_deductFromRent && !alreadyLinkedOnEdit) {
+        final rentCol = FirebaseFirestore.instance
+            .collection('houses')
+            .doc(houseId)
+            .collection('tenant')
+            .doc(tenantId)
+            .collection('monthlyRent');
+
+        final existingSnap = await rentCol
+            .where('month', isEqualTo: targetMonth)
+            .limit(1)
+            .get();
+
+        final workReason =
+            '${maintenanceRecord.workTitle} ($paidBy: Rs. ${maintenanceRecord.amount.toInt()})';
+
+        if (existingSnap.docs.isNotEmpty) {
+          final rentDoc = existingSnap.docs.first;
+          final existingRent = PaymentModel.fromJson(rentDoc.data());
+          final totalRent =
+              existingRent.totalMonthlyRent ?? widget.tenant.monthlyAmount;
+          final newMaintCut =
+              (existingRent.maintenanceDeduction ?? 0.0) +
+              maintenanceRecord.amount;
+          final advCut = existingRent.advanceDeduction ?? 0.0;
+          final newPaid = _noCashPaidCutFromMaint
+              ? 0.0
+              : (existingRent.amountPaid - maintenanceRecord.amount)
+                    .clamp(0.0, totalRent);
+          final combinedReason = (existingRent.deductionReason ?? '').trim();
+          final updatedReason = combinedReason.isEmpty
+              ? workReason
+              : '$combinedReason; $workReason';
+          final newStatus = (newPaid == 0 || newMaintCut >= totalRent)
+              ? 'Cut from Maintenance'
+              : ((newPaid + newMaintCut + advCut) >= totalRent
+                    ? 'Cut from Maintenance'
+                    : 'Partial');
+
+          await rentDoc.reference.update({
+            'amountPaid': newPaid,
+            'maintenanceDeduction': newMaintCut,
+            'deductionReason': updatedReason,
+            'status': newStatus,
+            'paymentProofUrl': existingRent.paymentProofUrl ?? receiptUrl,
+          });
+          await FirebaseFirestore.instance
+              .collection('houses')
+              .doc(houseId)
+              .collection('tenant')
+              .doc(tenantId)
+              .update({'status': newStatus});
+          widget.tenant.status = newStatus;
+        } else {
+          final totalRent = widget.tenant.monthlyAmount;
+          final cashPaid = _noCashPaidCutFromMaint
+              ? 0.0
+              : (totalRent - maintenanceRecord.amount).clamp(0.0, totalRent);
+          final newStatus = (_noCashPaidCutFromMaint ||
+                  maintenanceRecord.amount >= totalRent)
+              ? 'Cut from Maintenance'
+              : 'Paid';
+          final rentDoc = rentCol.doc();
+          final newPayment = PaymentModel(
+            id: rentDoc.id,
+            month: targetMonth,
+            amountPaid: cashPaid,
+            date: DateFormat('dd MMM yyyy').format(selectedDate),
+            method: 'Maintenance Adjustment',
+            notes:
+                'Auto-deducted from ${maintenanceRecord.workTitle} ($paidBy)',
+            createdAt: DateTime.now(),
+            status: newStatus,
+            totalMonthlyRent: totalRent,
+            maintenanceDeduction: maintenanceRecord.amount,
+            advanceDeduction: 0.0,
+            additionalAdvance: 0.0,
+            remainingAdvance: widget.tenant.advanceAmount,
+            deductionReason: workReason,
+            paymentProofUrl: receiptUrl,
+          );
+          await rentDoc.set(newPayment.toJson());
+          await FirebaseFirestore.instance
+              .collection('houses')
+              .doc(houseId)
+              .collection('tenant')
+              .doc(tenantId)
+              .update({
+                'status': newStatus,
+                'rentreceivedmonth': newPayment.date,
+              });
+          widget.tenant.status = newStatus;
+          widget.tenant.rentreceivedmonth = newPayment.date;
+
+          await NotificationService.logRentAdded(
+            tenantId: tenantId,
+            tenantName: widget.tenant.fullName,
+            houseId: houseId,
+            month: targetMonth,
+            amountPaid: cashPaid,
+            method: 'Maintenance Adjustment',
+            status: newStatus,
+          );
+        }
+      }
 
       if (!_isEditing) {
         await NotificationService.logMaintenanceAdded(
@@ -251,7 +377,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
               ListTile(
                 leading: const Icon(
                   Icons.camera_alt_outlined,
-                  color: Color(0xFF1E7E4E),
+                  color: AppColors.primary,
                 ),
                 title: const Text('Take a Photo (Camera)'),
                 onTap: () {
@@ -262,7 +388,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
               ListTile(
                 leading: const Icon(
                   Icons.folder_open_outlined,
-                  color: Color(0xFF1E7E4E),
+                  color: AppColors.primary,
                 ),
                 title: const Text('Choose from Files (Folder)'),
                 onTap: () {
@@ -330,34 +456,30 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
         ),
       ),
       body: SafeArea(
-        child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF1E7E4E)),
-                ),
-              )
-            : Form(
-                key: _formKey,
-                child: Column(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16.0),
                   children: [
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(16.0),
-                        children: [
-                          _buildTenantCard(),
-                          const SizedBox(height: 16),
-                          _buildWorkDetailsCard(),
-                          const SizedBox(height: 16),
-                          _buildNotesCard(),
-                          const SizedBox(height: 16),
-                          _buildInfoBanner(),
-                        ],
-                      ),
-                    ),
-                    _buildBottomButtons(),
+                    _buildTenantCard(),
+                    const SizedBox(height: 16),
+                    _buildWorkDetailsCard(),
+                    const SizedBox(height: 16),
+                    _buildRentDeductionCard(),
+                    const SizedBox(height: 16),
+                    _buildNotesCard(),
+                    const SizedBox(height: 16),
+                    _buildInfoBanner(),
                   ],
                 ),
               ),
+              _buildBottomButtons(),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -570,6 +692,123 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
     );
   }
 
+  Widget _buildRentDeductionCard() {
+    final workAmt = double.tryParse(_amountController.text.trim()) ?? 0.0;
+    final monthlyRent = widget.tenant.monthlyAmount;
+    final remainingAfterCut = (monthlyRent - workAmt).clamp(0.0, monthlyRent);
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: _deductFromRent
+              ? AppColors.primary.withValues(alpha: 0.35)
+              : const Color(0xFFE0E0E0),
+          width: 1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.receipt_long_rounded,
+                    color: AppColors.primary,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Deduct Work from Monthly Rent',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Applies to both Owner & Tenant paid work and keeps Rent Receipt printable',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: _deductFromRent,
+                  activeThumbColor: AppColors.primary,
+                  onChanged: (val) => setState(() => _deductFromRent = val),
+                ),
+              ],
+            ),
+            if (_deductFromRent) ...[
+              const SizedBox(height: 12),
+              _buildFieldLabel('Target Rent Month'),
+              TextFormField(
+                controller: _deductMonthController,
+                readOnly: true,
+                decoration: _inputDecoration(
+                  hintText: 'Select rent month',
+                  icon: Icons.calendar_month_outlined,
+                ),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null) {
+                    setState(() {
+                      _deductMonthController.text = DateFormat(
+                        'MMMM yyyy',
+                      ).format(picked);
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: AppColors.primary,
+                value: _noCashPaidCutFromMaint,
+                onChanged: (val) =>
+                    setState(() => _noCashPaidCutFromMaint = val ?? true),
+                title: const Text(
+                  'No cash paid — mark as "Cut from Maintenance" (Rs. 0 cash)',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  _noCashPaidCutFromMaint
+                      ? 'Monthly rent receipt will show Rs. 0 cash & Rs. ${workAmt.toInt()} cut from maintenance.'
+                      : 'Remaining cash rent due after cut: Rs. ${remainingAfterCut.toInt()}',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildNotesCard() {
     bool hasFile = attachedFileName != null ||
         (!_removeExistingReceipt &&
@@ -614,7 +853,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
               child: CustomPaint(
                 painter: DashedBorderPainter(
                   color: hasFile
-                      ? const Color(0xFFC8E6C9)
+                      ? AppColors.primary.withValues(alpha: 0.45)
                       : Colors.grey.shade400,
                   strokeWidth: 1,
                   radius: 12,
@@ -624,7 +863,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   decoration: BoxDecoration(
                     color: hasFile
-                        ? const Color(0xFFF7F9F6)
+                        ? AppColors.primaryLight
                         : const Color(0xFFF9F9F9),
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -634,7 +873,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                           children: [
                             const Icon(
                               Icons.check,
-                              color: Color(0xFF1E7E4E),
+                              color: AppColors.primary,
                               size: 28,
                             ),
                             const SizedBox(height: 8),
@@ -643,12 +882,12 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                                 horizontal: 12.0,
                               ),
                               child: Text(
-                                '$attachedFileName',
+                                '${attachedFileName ?? "Attached Receipt"}',
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Color(0xFF1E7E4E),
+                                  color: AppColors.primary,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -764,22 +1003,24 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
           Expanded(
             flex: 2,
             child: ElevatedButton(
-              onPressed: _saveMaintenanceToFirestore,
+              onPressed: _isLoading ? null : _saveMaintenanceToFirestore,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1E7E4E),
+                backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text(
-                'Save Work',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              child: _isLoading
+                  ? const AppInlineSkeletonPulse(width: 78, height: 14)
+                  : const Text(
+                      'Save Work',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -806,7 +1047,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       hintText: hintText,
       hintStyle: const TextStyle(color: Colors.grey),
       prefixIcon: icon != null
-          ? Icon(icon, color: const Color(0xFF1E7E4E), size: 20)
+          ? Icon(icon, color: AppColors.primary, size: 20)
           : null,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       border: OutlineInputBorder(
@@ -830,11 +1071,11 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFF5F7F6) : Colors.white,
+          color: isSelected ? AppColors.primaryLight : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF1E7E4E)
+                ? AppColors.primary
                 : const Color(0xFFE0E0E0),
             width: isSelected ? 1.5 : 1,
           ),
@@ -844,7 +1085,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
           label,
           style: TextStyle(
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            color: isSelected ? const Color(0xFF1E7E4E) : Colors.black87,
+            color: isSelected ? AppColors.primary : Colors.black87,
           ),
         ),
       ),

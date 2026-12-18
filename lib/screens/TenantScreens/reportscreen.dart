@@ -126,7 +126,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   builder: (context, rentSnapshot) {
                     if (rentSnapshot.connectionState ==
                         ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
+                      return const AppListSkeleton(
+                        itemCount: 4,
+                        hasAvatar: false,
+                      );
                     }
                     if (!rentSnapshot.hasData ||
                         rentSnapshot.data!.docs.isEmpty) {
@@ -325,7 +328,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             builder: (context, rentSnapshot) {
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const AppListSkeleton(itemCount: 5);
               }
               if (snapshot.hasError) {
                 return const EmptyStateView(
@@ -375,6 +378,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               double totalMaintenanceCuts = 0;
               double totalPending = 0;
               int paidCount = 0;
+              int maintCutCount = 0;
               int unpaidCount = 0;
               int partialCount = 0;
 
@@ -408,6 +412,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                 if (effStatus == 'paid') {
                   paidCount++;
+                } else if (effStatus == 'cut from maintenance') {
+                  maintCutCount++;
                 } else if (effStatus == 'partial') {
                   partialCount++;
                 } else {
@@ -442,6 +448,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 final matchesFilter =
                     _selectedFilter == 'All' ||
                     effStatus == _selectedFilter.toLowerCase() ||
+                    (_selectedFilter == 'Cut from Maint' &&
+                        effStatus == 'cut from maintenance') ||
                     (_selectedFilter == 'Unpaid' && effStatus == 'pending');
                 final matchesQuery =
                     q.isEmpty ||
@@ -741,6 +749,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             'Paid',
                             Icons.check_circle_rounded,
                             paidCount,
+                          ),
+                          _buildFilterChip(
+                            'Cut from Maint',
+                            Icons.build_circle_outlined,
+                            maintCutCount,
                           ),
                           _buildFilterChip(
                             'Unpaid',

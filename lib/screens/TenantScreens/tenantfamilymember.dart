@@ -50,7 +50,7 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
       future: _houseIdFuture,
       builder: (context, houseSnapshot) {
         if (houseSnapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const AppListSkeleton(itemCount: 4, hasAvatar: false);
         }
 
         final houseId = houseSnapshot.data;
@@ -85,7 +85,7 @@ class _FamilyMembersTabState extends State<FamilyMembersTab>
 
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const AppListSkeleton(itemCount: 4, hasAvatar: false);
         }
 
         final docs = snapshot.data?.docs ?? [];

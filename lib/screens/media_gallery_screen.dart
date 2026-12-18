@@ -1006,27 +1006,39 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
 
                                   // Content Area: Folders Hierarchy vs Flat All-Files Grid
                                   Expanded(
-                                    child: _flatGridView
-                                        ? _buildFlatGridContent(
-                                            allTargets: allTargets,
-                                            withMediaCount: withMediaCount,
-                                            missingCount: missingCount,
-                                            propertiesCount:
-                                                propertyItems.length,
-                                            peopleCount: personItems.length,
-                                            receiptsCount: receiptsCount,
-                                            query: q,
-                                          )
-                                        : _buildFolderContent(
-                                            allTargets: allTargets,
-                                            personFolders: personFolders,
-                                            groupedByPerson: groupedByPerson,
-                                            propertyItems: propertyItems,
-                                            rentReceiptItems: rentReceiptItems,
-                                            workReceiptItems: workReceiptItems,
-                                            missingItems: missingItems,
-                                            query: q,
-                                          ),
+                                    child: ((housesSnap.connectionState ==
+                                                    ConnectionState.waiting &&
+                                                !housesSnap.hasData) ||
+                                            (tenantsSnap.connectionState ==
+                                                    ConnectionState.waiting &&
+                                                !tenantsSnap.hasData))
+                                        ? const AppGridSkeleton(itemCount: 6)
+                                        : (_flatGridView
+                                              ? _buildFlatGridContent(
+                                                  allTargets: allTargets,
+                                                  withMediaCount:
+                                                      withMediaCount,
+                                                  missingCount: missingCount,
+                                                  propertiesCount:
+                                                      propertyItems.length,
+                                                  peopleCount:
+                                                      personItems.length,
+                                                  receiptsCount: receiptsCount,
+                                                  query: q,
+                                                )
+                                              : _buildFolderContent(
+                                                  allTargets: allTargets,
+                                                  personFolders: personFolders,
+                                                  groupedByPerson:
+                                                      groupedByPerson,
+                                                  propertyItems: propertyItems,
+                                                  rentReceiptItems:
+                                                      rentReceiptItems,
+                                                  workReceiptItems:
+                                                      workReceiptItems,
+                                                  missingItems: missingItems,
+                                                  query: q,
+                                                )),
                                   ),
                                 ],
                               ),
@@ -1034,8 +1046,30 @@ class _MediaGalleryScreenState extends State<MediaGalleryScreen> {
                                 Positioned.fill(
                                   child: Container(
                                     color: Colors.black26,
-                                    child: const Center(
-                                      child: CircularProgressIndicator(),
+                                    alignment: Alignment.center,
+                                    child: const AppCard(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 22,
+                                        vertical: 16,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          AppSkeletonBox(
+                                            width: 140,
+                                            height: 12,
+                                          ),
+                                          SizedBox(height: 8),
+                                          Text(
+                                            'Updating media...',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),

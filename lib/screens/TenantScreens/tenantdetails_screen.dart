@@ -587,13 +587,9 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
                                 ),
                               ),
                               child: _isUploadingPhoto
-                                  ? const SizedBox(
-                                      width: 12,
-                                      height: 12,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 1.8,
-                                        color: Colors.white,
-                                      ),
+                                  ? const AppSkeletonBox(
+                                      height: 13,
+                                      isCircle: true,
                                     )
                                   : const Icon(
                                       Icons.camera_alt_outlined,

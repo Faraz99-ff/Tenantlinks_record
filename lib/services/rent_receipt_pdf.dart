@@ -118,14 +118,15 @@ class RentReceiptPdf {
               : DateFormat('MMMM yyyy').format(DateTime.now()));
     final String method = (payment?.method ?? 'Cash').trim();
     final String rawStatus = (payment?.displayStatus ?? tenant.status).trim();
-    final bool isPaid = rawStatus.toLowerCase() == 'paid' ||
-        rawStatus.toLowerCase() == 'leave';
-    final String statusPillText = rawStatus.toLowerCase() == 'paid'
+    final String lowerStatus = rawStatus.toLowerCase();
+    final bool isCutFromMaint = lowerStatus == 'cut from maintenance';
+    final bool isPaid = lowerStatus == 'paid' || lowerStatus == 'leave';
+    final String statusPillText = isPaid && lowerStatus == 'paid'
         ? 'PAID IN FULL'
-        : rawStatus.toUpperCase();
-    final String stampText = rawStatus.toLowerCase() == 'paid'
+        : (isCutFromMaint ? 'CUT FROM MAINTENANCE' : rawStatus.toUpperCase());
+    final String stampText = isPaid && lowerStatus == 'paid'
         ? 'PAID'
-        : rawStatus.toUpperCase();
+        : (isCutFromMaint ? 'MAINT. CUT' : rawStatus.toUpperCase());
 
     final double agreedRent = payment?.totalMonthlyRent ?? tenant.monthlyAmount;
     final double amountPaid = payment?.amountPaid ?? tenant.monthlyAmount;
@@ -154,7 +155,9 @@ class RentReceiptPdf {
 
     final stampColor = isPaid
         ? const PdfColor(0.08, 0.50, 0.24, 0.72)
-        : const PdfColor(0.80, 0.35, 0.05, 0.72);
+        : (isCutFromMaint
+              ? const PdfColor(0.06, 0.46, 0.43, 0.72)
+              : const PdfColor(0.80, 0.35, 0.05, 0.72));
 
     return pw.Stack(
       children: [
@@ -722,9 +725,11 @@ class RentReceiptPdf {
                       ),
                       pw.SizedBox(height: 2),
                       pw.Text(
-                        'Confirmed payment credited towards $monthName rent',
+                        isCutFromMaint
+                            ? 'Adjusted via Maintenance Cut (Rs. ${maintCut.toInt()} deducted) for $monthName'
+                            : 'Confirmed payment credited towards $monthName rent',
                         style: pw.TextStyle(
-                          color: PdfColor.fromHex('#D1FAE5'),
+                          color: PdfColor.fromHex('#DBEAFE'),
                           fontSize: 8.5,
                         ),
                       ),
